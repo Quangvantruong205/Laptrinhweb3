@@ -1,0 +1,38 @@
+# Build
+target/
+build/
+*.class
+*.jar
+*.log
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Secrets - never commit. Only the *.example templates are tracked.
+.env
+.env.*
+!.env.example
+!.env.prod.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+infrastructure/keys/*
+!infrastructure/keys/.gitkeep
+!infrastructure/keys/README.md
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local data
+infrastructure/docker/data/
