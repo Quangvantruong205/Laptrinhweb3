@@ -1,0 +1,11 @@
+# Chỉ dùng khi dev: mở cổng hạ tầng trên 127.0.0.1 để chạy service từ IDE.
+# Không dùng file này trên máy dùng chung (ARCHITECTURE §9: MySQL, Redis, RabbitMQ không mở ra mạng ngoài).
+services:
+  mysql:
+    ports: ["127.0.0.1:${MYSQL_PORT:-3306}:3306"]
+  redis:
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+  rabbitmq:
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"

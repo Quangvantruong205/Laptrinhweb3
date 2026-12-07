@@ -5,11 +5,11 @@ Khóa ký JWT (RS256) cho **môi trường phát triển**. Thư mục này ch�
 ## Sinh cặp khóa dev
 
 ```bash
-cd infrastructure/keys
-openssl genpkey -algorithm RSA -out jwt-private.pem -pkeyopt rsa_keygen_bits:2048
-openssl rsa -pubout -in jwt-private.pem -out jwt-public.pem
-chmod 600 jwt-private.pem
+./scripts/gen-dev-keys.sh          # ở thư mục gốc repo; không ghi đè khóa đang có
+./scripts/gen-dev-keys.sh --force  # sinh lại: mọi token đã cấp mất hiệu lực
 ```
+
+Kết quả: `jwt-private.pem` (RSA 2048, PKCS#8, quyền 600) và `jwt-public.pem` (X.509 `BEGIN PUBLIC KEY`, định dạng mà Spring Security đọc trực tiếp).
 
 ## Quy tắc
 

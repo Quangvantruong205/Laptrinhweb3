@@ -1,0 +1,11 @@
+# Build context là thư mục gốc repo. Chỉ cho phép những gì Maven cần, để .env và khoá không bao giờ vào image
+*
+!mvnw
+!.mvn/
+!pom.xml
+!libs/
+!services/
+**/target/
+**/src/test/
+**/.idea/
+**/*.iml

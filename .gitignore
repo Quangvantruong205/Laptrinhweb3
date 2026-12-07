@@ -1,22 +1,19 @@
-# Build
 target/
 build/
 *.class
 *.jar
 *.log
 
-# Node
 node_modules/
 dist/
 .vite/
 
-# IDE
 .idea/
 *.iml
 .vscode/
 *.swp
 
-# Secrets - never commit. Only the *.example templates are tracked.
+# Bí mật: không bao giờ commit. Chỉ theo dõi các file mẫu *.example.
 .env
 .env.*
 !.env.example
@@ -30,9 +27,7 @@ infrastructure/keys/*
 !infrastructure/keys/.gitkeep
 !infrastructure/keys/README.md
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Local data
 infrastructure/docker/data/

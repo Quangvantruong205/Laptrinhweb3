@@ -1,0 +1,82 @@
+name: fashion-shop
+
+x-common: &common
+  restart: unless-stopped
+  networks: [fashion-net]
+
+services:
+  mysql:
+    <<: *common
+    image: mysql:8.4
+    command: ["--default-time-zone=+00:00"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      DB_ACCOUNT_MODE: ${DB_ACCOUNT_MODE:-single}
+      DB_ACCOUNT_HOST: ${DB_ACCOUNT_HOST:-%}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:-}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-}
+      FLASHSALE_DB_PASSWORD: ${FLASHSALE_DB_PASSWORD:-}
+      AUTH_DB_APP_PASSWORD: ${AUTH_DB_APP_PASSWORD:-}
+      AUTH_DB_MIGRATION_PASSWORD: ${AUTH_DB_MIGRATION_PASSWORD:-}
+      PRODUCT_DB_APP_PASSWORD: ${PRODUCT_DB_APP_PASSWORD:-}
+      PRODUCT_DB_MIGRATION_PASSWORD: ${PRODUCT_DB_MIGRATION_PASSWORD:-}
+      INVENTORY_DB_APP_PASSWORD: ${INVENTORY_DB_APP_PASSWORD:-}
+      INVENTORY_DB_MIGRATION_PASSWORD: ${INVENTORY_DB_MIGRATION_PASSWORD:-}
+      ORDER_DB_APP_PASSWORD: ${ORDER_DB_APP_PASSWORD:-}
+      ORDER_DB_MIGRATION_PASSWORD: ${ORDER_DB_MIGRATION_PASSWORD:-}
+      FLASHSALE_DB_APP_PASSWORD: ${FLASHSALE_DB_APP_PASSWORD:-}
+      FLASHSALE_DB_MIGRATION_PASSWORD: ${FLASHSALE_DB_MIGRATION_PASSWORD:-}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Kiểm tra qua TCP: server tạm chạy script init chỉ nghe socket, nên chưa bị coi là sẵn sàng
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    mem_limit: 768m
+
+  redis:
+    <<: *common
+    image: redis:7.4-alpine
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - ../redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 192m
+
+  rabbitmq:
+    <<: *common
+    image: rabbitmq:4.4-management-alpine
+    # Tên node lấy theo hostname; cố định hostname để tạo lại container vẫn dùng được dữ liệu trong volume
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?Set RABBITMQ_DEFAULT_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ../rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-fashion.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    mem_limit: 512m
+
+networks:
+  fashion-net:
+
+volumes:
+  mysql-data:
+  rabbitmq-data:
