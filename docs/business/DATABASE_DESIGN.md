@@ -305,6 +305,7 @@ erDiagram
   - Khóa tài khoản (`LOCKED`/`DISABLED`) và đổi mật khẩu thu hồi mọi refresh token của người dùng; access token đã cấp hết hiệu lực tự nhiên (tối đa 15 phút). Đăng nhập với trạng thái khác `ACTIVE` bị từ chối.
 - **`roles`, `user_roles`** — vai trò `ROLE_USER`, `ROLE_ADMIN`; khóa chính kép với FK cục bộ.
 - **`refresh_tokens`** — chỉ lưu hash, không lưu token thô. Mỗi token thuộc một `family_id`; khi refresh, đánh dấu token cũ `revoked_at` và ghi `replaced_by_id`. Nếu một token **đã thu hồi** bị dùng lại, thu hồi cả họ token (phát hiện bị đánh cắp).
+  - Token là 32 byte ngẫu nhiên (base64url), `token_hash` là SHA-256 của nó; hạn 7 ngày. Mỗi lần đăng nhập mở một họ mới.
 
 ### 3.2 `product_db`
 
@@ -663,5 +664,6 @@ Mỗi migration cũng được chạy bằng đúng tài khoản của service (
 | inventory | `V3__low_stock_threshold_and_movement_actor.sql` | `low_stock_threshold`; `actor_type`, `actor_id`, `note` trong nhật ký kho; `reference_id` bắt buộc; CHECK điều chỉnh có admin và lý do |
 | order | `V2__order_fulfillment_shipment_payment_returns.sql` | Tách `order_status`/`payment_status`, COD + `VOIDED` cho attempt, `shipments`, `order_status_history`, `return_requests`, `refunds` |
 | order | `V3__order_item_list_price.sql` | `order_items.list_price` (≥ `unit_price`) |
+| auth | `V2__seed_roles.sql` | Hai vai trò `ROLE_USER`, `ROLE_ADMIN` (id cố định). Tài khoản admin không nằm trong migration: auth-service tạo lúc khởi động từ `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD` |
 
 `docs/database/schema-reference.sql` là bản chụp **V1 baseline đóng băng** để đối chiếu; không cập nhật khi có migration mới. Quy ước: không sửa migration đã chạy; thay đổi mới thêm `V4__…`.

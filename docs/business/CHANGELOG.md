@@ -2,6 +2,19 @@
 
 Hai dòng phiên bản độc lập: **bộ tài liệu** (v2.x, v3.x — theo nội dung) và **lược đồ** (theo migration Flyway của từng service, xem `DATABASE_DESIGN.md` §10).
 
+## v3.1 — 07/12/2026: hợp đồng chi tiết của Auth
+
+Chốt các chi tiết còn để ngỏ khi triển khai AUTH-01…06; không đổi quyết định đã có.
+
+| # | Thay đổi | Lý do |
+|---|---|---|
+| 1 | Mã lỗi Auth trong `ARCHITECTURE.md` §8.2 | Bảng mã lỗi chưa có mã của Auth |
+| 2 | Payload Auth trong `API_CATALOG.md` §2: đăng ký trả cặp token (`201`), đổi mật khẩu trả cặp token mới, logout kết thúc họ token của phiên | Catalog mới chỉ liệt kê endpoint |
+| 3 | Mật khẩu 8–72 byte UTF-8 | BCrypt chỉ đọc 72 byte; Spring Security từ chối chuỗi dài hơn thay vì cắt |
+| 4 | Refresh token 7 ngày (`JWT_REFRESH_TTL_DAYS`), lưu SHA-256 của 32 byte ngẫu nhiên | Thời hạn chưa được chốt |
+| 5 | Migration auth **V2** seed `ROLE_USER`, `ROLE_ADMIN`; tài khoản admin tạo lúc khởi động từ biến môi trường | Không để mật khẩu hay hash của mật khẩu biết trước trong Git |
+| 6 | Admin không đổi được trạng thái tài khoản của chính mình | Tránh khóa nhầm admin duy nhất |
+
 ## v3.0 — 05/12/2026: thiết kế hoàn chỉnh
 
 Hợp nhất mọi phân tích, rà soát và quyết định thành một bộ thiết kế thống nhất. Không thêm microservice, không đổi quyết định đã chốt.

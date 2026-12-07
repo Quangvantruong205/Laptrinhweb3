@@ -1,6 +1,6 @@
 USE order_db;
 
--- O4: payment_status agrees with the payment attempts
+-- O4: payment_status khớp với các lần thanh toán
 SELECT o.id AS order_id, o.payment_status, o.payment_method
 FROM orders o
 WHERE (o.payment_status = 'PAID' AND NOT EXISTS

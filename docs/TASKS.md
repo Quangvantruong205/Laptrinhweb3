@@ -1,6 +1,6 @@
 # Danh sách công việc còn lại
 
-**Cập nhật:** 06/12/2026  
+**Cập nhật:** 07/12/2026  
 **Căn cứ:** `business/ARCHITECTURE.md` §15–16 · `business/DANH_MUC_NGHIEP_VU.md` · `business/ORDER_LIFECYCLE.md` §14 · `api/API_CATALOG.md` · `flash-sale/README.md` · `business/YEU_CAU_VA_DAP_UNG.md`
 
 Mỗi việc có một mã (ví dụ `INV-03`) dùng để giao việc, đặt tên nhánh, tạo issue và ghi vào PR.
@@ -17,19 +17,20 @@ Mỗi việc có một mã (ví dụ `INV-03`) dùng để giao việc, đặt t
 | Phần | Đã có | Còn thiếu |
 |---|---|---|
 | Tài liệu | Kiến trúc v3.0, danh mục nghiệp vụ, vòng đời đơn hàng, API catalog, thiết kế database, đối chiếu ERD, báo cáo tuần 1 | SRS, sơ đồ của nhóm, báo cáo cuối kỳ, kịch bản demo chi tiết |
-| Database | Flyway: auth V1, product V1, inventory V1–V3, order V1–V3, flashsale V1; `tests/db` 131/131 đạt; truy vấn R1–R4, O1–O5 | Dữ liệu seed |
-| Backend | Khung thư mục và README cho 8 service và `platform-commons` | Toàn bộ mã Java, `pom.xml`, `application.yml`, Dockerfile |
-| Hạ tầng | `.env.example`, `.env.prod.example`, `mysql/init/01-create-databases.sh`, hướng dẫn sinh khóa | `docker-compose.yml`, cấu hình RabbitMQ/Redis, monitoring |
-| Frontend | Vite + React 19 + TypeScript + Tailwind v4; trang chủ hoàn chỉnh (header, menu mobile, banner, lưới sản phẩm, tab, blog, popup, footer, chọn tiền tệ) với dữ liệu tĩnh, đang dùng ảnh theciu.vn (`IMAGE_SOURCE = 'reference'`) | Router, API client, các trang còn lại, trang quản trị |
-| Kiểm thử | Test mức database | Unit/integration test của service, concurrency, e2e, tải, resilience |
+| Database | Flyway: auth V1–V2, product V1–V2, inventory V1–V3, order V1–V3, flashsale V1; `tests/db` 131/131 đạt; truy vấn R1–R4, O1–O5; seed `product_db` | Seed tồn kho, tài khoản, đơn mẫu (phần B của INF-08) |
+| Backend | Maven multi-module (Spring Boot 3.5.16, Spring Cloud 2025.0.3, Maven Wrapper 3.10.2) cho 8 service và `platform-commons`; lớp main và `application.yml` từng service; cổng mặc định: eureka 8761, gateway 8080, auth 8081, product 8082, inventory 8083, order 8084, flash-sale 8085, notification 8086 (đổi bằng `SERVER_PORT`); `platform-commons` (ProblemDetail và mã lỗi, correlation ID, JWT resource server, service token, phân trang, `Clock`) và `platform-test` (Testcontainers, token cho test); bảo mật từng service (public path, trusted caller); Eureka có basic auth và profile `demo`; Gateway: route `lb://`, JWT, chặn `/internal/**`, header user, correlation ID, lỗi ProblemDetail, CORS, retry GET, công tắc Flash Sale; Spotless; **auth-service hoàn chỉnh (AUTH-01…06)**: đăng ký, đăng nhập RS256, refresh xoay vòng + phát hiện dùng lại, logout, hồ sơ, đổi mật khẩu, admin khóa/mở khóa, tài khoản admin từ `.env`; **product-service hoàn chỉnh (PRD-01…06, PRD-09)**: cây danh mục, tìm không dấu, lọc màu/size/giá, sắp xếp, phân trang, chi tiết có ảnh theo màu, bộ sưu tập cho trang chủ (FEATURED, BEST_SELLER, NEW_ARRIVALS), admin sản phẩm/biến thể/ảnh/danh mục/bộ sưu tập, nội bộ `variants/batch-get` | Mã nghiệp vụ (INV, ORD, FS…), cache Redis của Product (PRD-07), COM-05…08, rate limit và circuit breaker ở Gateway (GW-04, GW-05) |
+| Hạ tầng | `.env.example`, `.env.prod.example`, `scripts/init-dev-env.sh` và `gen-dev-keys.sh`; Compose lõi (MySQL 8.4 UTC, Redis 7.4, RabbitMQ 4.4) + file dev mở cổng trên `127.0.0.1`; `mysql/init` chế độ `single`/`split`; cấu hình Redis; Dockerfile dùng chung cho service Spring; CI GitHub Actions (build + test + Spotless, lint + build frontend, build thử image, gitleaks); seed sản phẩm hai bản (`infrastructure/seed`: tham chiếu theciu.vn và bản công khai ảnh Unsplash) | Đưa service vào Compose (INF-07), `rabbitmq/definitions.json` (INF-03), seed phần B của INF-08, monitoring; chạy CI lần đầu trên GitHub |
+| Frontend | Vite + React 19 + TypeScript + Tailwind v4 + React Router 7 (lazy route, 404, khôi phục vị trí cuộn); đủ giao diện khách theo theciu.vn: trang chủ, danh sách/lọc danh mục/sắp xếp/phân trang, tìm kiếm, Sale + khối Flash Sale đếm ngược, Collections, chi tiết sản phẩm (ảnh, màu/size, size guide, tồn theo cửa hàng), giỏ hàng, checkout (phí giao, voucher, COD/chuyển khoản/cổng giả lập), đăng nhập/đăng ký, tài khoản (hồ sơ, sổ địa chỉ, đơn hàng), blog, giới thiệu, membership, chi nhánh, tuyển dụng, FAQ, 7 trang chính sách. **FE-02, FE-03:** API client qua Gateway (`shared/api`: gắn token, tự refresh, một lần refresh mỗi lúc kể cả giữa các tab, ProblemDetail → `ApiError`), TanStack Query, đăng ký/đăng nhập/đăng xuất và sửa hồ sơ qua Auth, `RequireAuth` cho `/account` và `/checkout`. **FE-04…06:** trang chủ, menu, danh sách/lọc/tìm kiếm, Sale, Collections và chi tiết sản phẩm đọc API Product qua Gateway; giỏ lưu theo biến thể (`variantId`). Flash Sale làm sau cùng nên `getFlashSale()` trả `null` (chưa có chiến dịch), trang Sale chỉ hiện sản phẩm giảm giá hoặc "Chương trình Sale off sắp diễn ra!"; tồn theo cửa hàng (chờ INV-07), giỏ và đơn còn dùng mock hoặc localStorage; đang dùng ảnh theciu.vn (`IMAGE_SOURCE = 'reference'`, seed `product_db.sql`) | Nối API thật cho Flash Sale, tồn kho, giỏ, đơn, `Idempotency-Key`, trạng thái/hủy đơn, đổi mật khẩu, trang quản trị, test component, Dockerfile |
+| Kiểm thử | Test mức database; `./mvnw verify` 135 test: platform-commons, Testcontainers (MySQL, Redis, RabbitMQ), smoke test bảo mật và Flyway của 6 service, Eureka, Gateway (route, JWT, retry, correlation, CORS, công tắc Flash Sale), auth-service 32 test (T58, T59, refresh đồng thời), product-service 47 test (tìm kiếm, lọc, chi tiết, bộ sưu tập, admin, batch-get); kiểm tra đầu-cuối Auth và Product qua Gateway | Test nghiệp vụ của service, concurrency, e2e, tải, resilience |
 
 ## 1. Quy ước làm việc
 
 - Nhánh `main` luôn build được. Mỗi việc một nhánh `feat/<mã>-<mô-tả>` (ví dụ `feat/inv-03-reservation-batch`), mở PR, người còn lại review rồi mới merge.
 - Commit dạng `<mã>: <nội dung>` (ví dụ `INV-03: giữ chỗ theo lô`). Tác giả commit là thành viên nhóm, không thêm trailer `Co-Authored-By`.
+- Trước khi mở PR: `./mvnw verify` (gồm test và kiểm tra định dạng Spotless; sửa định dạng bằng `./mvnw spotless:apply`), trong `frontend/` chạy `npm run lint && npm run build`. CI (`.github/workflows/ci.yml`) chạy lại các bước này, build thử image eureka-server và quét bí mật bằng gitleaks.
 - Chỉ viết comment khi lý do không tự thấy được từ code; không viết JSDoc lặp lại tên hàm, không comment chia mục.
 - Đổi hợp đồng API thì sửa `docs/api/API_CATALOG.md` trong cùng PR. Frontend dựng trước bằng dữ liệu giả theo catalog, nối API thật khi backend xong.
-- Không commit `.env`, `*.pem`. Trước khi chuyển repo sang công khai hoặc triển khai: đặt `IMAGE_SOURCE = 'demo'` trong `frontend/src/shared/config/site.ts` (ảnh theciu.vn chỉ dùng để đối chiếu nội bộ).
+- Không commit `.env`, `*.pem`. Trước khi chuyển repo sang công khai hoặc triển khai: đặt `IMAGE_SOURCE = 'demo'` trong `frontend/src/shared/config/site.ts` và nạp `infrastructure/seed/sql/product_db.demo.sql`; repo công khai thì bỏ dữ liệu tham chiếu (`product_db.sql`, `home/data/reference`). Ảnh và dữ liệu theciu.vn chỉ dùng để đối chiếu nội bộ.
 - Sau mỗi bài test có ghi dữ liệu: chạy R1–R4 và O1–O5, kết quả phải là 0 dòng.
 
 ## 2. Lộ trình theo tuần
@@ -48,6 +49,8 @@ Mỗi việc có một mã (ví dụ `INV-03`) dùng để giao việc, đặt t
 | 12 | DOC-07…09, OPT-01 (nếu kịp) | DOC-07…09 | Đóng băng mã đầu tuần, tập demo ít nhất 2 lần |
 
 DOC-01 (báo cáo tuần) làm hằng tuần, cả hai cùng viết.
+
+Flash Sale làm sau cùng vì đụng tới giá, giỏ, đơn và tồn kho; trước đó frontend coi như không có chiến dịch nào.
 
 ## 3. Danh sách việc
 
@@ -205,8 +208,8 @@ DOC-01 (báo cáo tuần) làm hằng tuần, cả hai cùng viết.
 | FE-12 | Hồ sơ cá nhân, đổi mật khẩu | A | S | AUTH-04 | — |
 | FE-13 | Wishlist (nên có) | A | S | ORD-18 | — |
 | FE-14 | Trang tĩnh: giới thiệu, FAQ, chính sách, hệ thống cửa hàng, blog | A | M | FE-01 | — |
-| FE-15 | Flash Sale: trang chiến dịch, đếm ngược, hết suất, mua flash; cờ `VITE_FEATURE_FLASH_SALE` | A | M | FS-04, ORD-19 | — |
-| FE-16 | Hoàn thiện: trạng thái tải/lỗi/rỗng, responsive, a11y cơ bản; đặt `IMAGE_SOURCE = 'demo'` trước khi công khai | A | M | FE-04…11 | — |
+| FE-15 | Flash Sale: trang chiến dịch, đếm ngược, hết suất, mua flash; cờ `VITE_FEATURE_FLASH_SALE`; có chiến dịch thì tab ON SALE ở trang chủ không hiện "Chương trình Sale off sắp diễn ra!" (trang Sale đã làm) | A | M | FS-04, ORD-19 | — |
+| FE-16 | Hoàn thiện: trạng thái tải/lỗi/rỗng, responsive, a11y cơ bản; đặt `IMAGE_SOURCE = 'demo'` và nạp seed `product_db.demo.sql` trước khi công khai | A | M | FE-04…11 | — |
 | FE-17 | Dockerfile frontend (build → Nginx, proxy `/api` sang Gateway) | A | S | INF-06 | — |
 
 ### 3.12 Frontend quản trị — ADM

@@ -370,6 +370,7 @@ Topic exchange: `commerce.events`.
 - Mỗi service có `@RestControllerAdvice` trả lỗi theo **RFC 7807 `ProblemDetail`** với các trường `status`, `code` (mã máy đọc được), `message`, `traceId`, `timestamp`; lỗi kiểm tra dữ liệu có thêm danh sách `errors[]` theo trường.
 - Không bao giờ trả stack trace hay thông điệp nội bộ ra ngoài; lỗi không lường trước trả `500 INTERNAL_ERROR` kèm `traceId` để tra log.
 - Feign `ErrorDecoder` ánh xạ lỗi service khác về ngoại lệ miền (ví dụ `SOLD_OUT`), để Order trả lại đúng mã cho client.
+- Mã kỹ thuật dùng chung nằm ở `CommonErrorCode` (`libs/platform-commons`); mã nghiệp vụ do service sở hữu khai báo trong enum riêng của mình (implement `ErrorCode`).
 
 | HTTP | Mã lỗi | Ý nghĩa |
 |---|---|---|
@@ -383,6 +384,12 @@ Topic exchange: `commerce.events`.
 | 422 | `INVALID_VARIANT` | Biến thể không tồn tại/không hoạt động |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | Cùng key nhưng khác nội dung |
 | 401/403 | `UNAUTHENTICATED` / `FORBIDDEN` | Chưa đăng nhập / không đủ quyền |
+| 409 | `EMAIL_ALREADY_EXISTS` | Email đã được đăng ký (không phân biệt hoa thường) |
+| 401 | `INVALID_CREDENTIALS` | Sai email hoặc mật khẩu (một thông báo chung cho cả hai) |
+| 403 | `ACCOUNT_LOCKED` / `ACCOUNT_DISABLED` | Mật khẩu đúng nhưng tài khoản bị khóa / ngừng hoạt động |
+| 401 | `INVALID_REFRESH_TOKEN` | Refresh token không tồn tại, hết hạn, đã thu hồi hoặc bị dùng lại |
+| 400 | `CURRENT_PASSWORD_INCORRECT` | Đổi mật khẩu nhưng mật khẩu hiện tại sai |
+| 409 | `CANNOT_CHANGE_OWN_STATUS` | Admin đổi trạng thái tài khoản của chính mình |
 | 409 | `ORDER_NOT_CANCELLABLE` | Ngoài cửa sổ hủy hoặc đơn đã ở trạng thái cuối |
 | 409 | `INVALID_STATE_TRANSITION` | Chuyển trạng thái không có trong bảng chuyển |
 | 409 | `STATE_CONFLICT` | `expectedStatus` không khớp hoặc thua đua compare-and-set |
@@ -390,6 +397,10 @@ Topic exchange: `commerce.events`.
 | 401 | `INVALID_SIGNATURE` | Callback thanh toán giả lập sai chữ ký |
 | 501 | `FEATURE_NOT_AVAILABLE` | Tính năng đổi trả chưa mở (khung MVP) |
 | 429 | `RATE_LIMITED` | Vượt giới hạn tại Gateway |
+| 400 | `VALIDATION_FAILED` / `BAD_REQUEST` | Dữ liệu sai theo trường (kèm `errors[]`) / yêu cầu sai định dạng, thiếu tham số |
+| 404 / 405 | `NOT_FOUND` / `METHOD_NOT_ALLOWED` | Không có tài nguyên / sai phương thức HTTP |
+| 406 / 415 | `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` | Không có định dạng phản hồi phù hợp / sai `Content-Type` |
+| 503 / 504 | `SERVICE_UNAVAILABLE` / `GATEWAY_TIMEOUT` | Service đích không chạy / phản hồi quá chậm |
 | 500 | `INTERNAL_ERROR` | Lỗi hệ thống, kèm `traceId` |
 
 ## 9. Bảo mật (JWT) và quy tắc API
@@ -444,7 +455,7 @@ Bộ đếm theo item được trừ trước khi gọi Inventory để giảm t
 | Consumer lỗi liên tục | Retry backoff rồi DLQ | Không chặn hàng đợi; có cảnh báo |
 | Container tự thoát | `restart: unless-stopped`, healthcheck, `depends_on: condition: service_healthy` | Tự khởi động lại, đúng thứ tự |
 | Redis chết | Bỏ qua cache; rate limit fail-open | Hệ thống chậm hơn nhưng đúng |
-| Mất dữ liệu khi restart | Volume cho MySQL/Redis/RabbitMQ | Dữ liệu bền vững |
+| Mất dữ liệu khi restart | Volume cho MySQL/RabbitMQ; Redis không bật persistence vì chỉ giữ dữ liệu dựng lại được từ MySQL | Dữ liệu nghiệp vụ bền vững |
 
 Mỗi service bật Actuator (`/actuator/health` gồm liveness/readiness) để Docker và Eureka biết trạng thái. Kịch bản demo phục hồi nằm ở `YEU_CAU_VA_DAP_UNG.md`.
 
@@ -479,7 +490,7 @@ Các container:
 - Tùy chọn: `notification-worker`, `prometheus`, `grafana`
 
 Quy tắc triển khai:
-- Mỗi service có Dockerfile **multi-stage** (build bằng Maven, chạy bằng JRE nhỏ); cấu hình qua biến môi trường/`.env`, không nhúng bí mật vào image.
+- Mỗi service có image build từ một Dockerfile **multi-stage** dùng chung (`infrastructure/docker/spring-service.Dockerfile`: build bằng Maven, chạy bằng JRE nhỏ); cấu hình qua biến môi trường/`.env`, không nhúng bí mật vào image.
 - Mỗi service có `healthcheck`; dùng `depends_on` với `condition: service_healthy`; đặt `restart: unless-stopped`.
 - **Để `docker compose up --scale inventory-service=2` chạy được:** không đặt `container_name` và không publish cổng host cho service nghiệp vụ (chỉ Gateway, frontend và Eureka dashboard publish cổng).
 - Giới hạn bộ nhớ JVM (ví dụ `-Xmx256m`) và `mem_limit` cho từng container để chạy được cả hệ thống trên laptop.
@@ -497,7 +508,7 @@ Cấu trúc đầy đủ và quy ước nằm ở `docs/PROJECT_STRUCTURE.md`; p
 ```text
 fashion-ecommerce-flash-sale/
 ├── docs/            README.md · business/ · api/ · database/ · requirements/ · reports/ · analysis/ · flash-sale/ · diagrams/
-├── libs/            platform-commons/ (chỉ mã kỹ thuật dùng chung)
+├── libs/            platform-commons/ (chỉ mã kỹ thuật dùng chung) · platform-test/ (hạ tầng cho test)
 ├── services/        eureka-server · api-gateway · auth-service · product-service ·
 │                    inventory-service · order-service · flash-sale-service · notification-worker (tùy chọn)
 ├── frontend/        React + Vite + TypeScript + Tailwind

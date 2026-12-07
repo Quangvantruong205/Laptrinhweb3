@@ -1,6 +1,6 @@
 USE order_db;
 
--- O1: every CONFIRMED order has a shipment that is still in progress
+-- O1: mọi đơn CONFIRMED đều có shipment đang xử lý
 SELECT o.id AS order_id, o.order_status, s.shipment_status
 FROM orders o
 LEFT JOIN shipments s ON s.order_id = o.id

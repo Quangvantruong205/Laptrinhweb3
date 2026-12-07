@@ -1,6 +1,6 @@
 USE order_db;
 
--- O5: refunds agree with payment_status and never exceed the amount paid
+-- O5: hoàn tiền khớp với payment_status và không vượt quá số tiền đã trả
 SELECT o.id AS order_id, o.payment_status
 FROM orders o
 WHERE (o.payment_status = 'REFUNDED' AND NOT EXISTS

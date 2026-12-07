@@ -6,7 +6,8 @@ Xây dựng từ bộ thiết kế v3.0 trong `docs/business/` và báo cáo tu�
 
 ```text
 fashion-ecommerce-flash-sale/
-├── README.md  .gitignore  .editorconfig  .env.example  .env.prod.example
+├── README.md  pom.xml  mvnw  .gitignore  .gitattributes  .editorconfig  .env.example  .env.prod.example
+├── .dockerignore  .gitleaks.toml  .github/workflows/ci.yml   (CI: build + test + Spotless, lint/build frontend, image, gitleaks)
 ├── docs/
 │   ├── README.md            mục lục tài liệu
 │   ├── PROJECT_STRUCTURE.md
@@ -19,7 +20,8 @@ fashion-ecommerce-flash-sale/
 │   ├── flash-sale/      phạm vi, điểm chạm, phương án tách rời
 │   └── diagrams/        reference/ecommerce_database_erd.svg (ERD tham khảo, không phải lược đồ dự án)
 ├── libs/
-│   └── platform-commons/     error · logging · security · web · messaging (chỉ mã kỹ thuật)
+│   ├── platform-commons/     error · logging · security · web · messaging (chỉ mã kỹ thuật)
+│   └── platform-test/        Testcontainers, token cho test (chỉ dùng ở scope test)
 ├── services/
 │   ├── eureka-server/
 │   ├── api-gateway/
@@ -42,7 +44,7 @@ fashion-ecommerce-flash-sale/
 ```text
 <service>/
 ├── README.md                       trách nhiệm, bảng sở hữu, API, sự kiện, phụ thuộc
-├── pom.xml  Dockerfile             (tạo khi khởi tạo service)
+├── pom.xml                         image build từ infrastructure/docker/spring-service.Dockerfile (dùng chung)
 └── src/
     ├── main/
     │   ├── java/com/fashionshop/<tên>/
@@ -94,7 +96,7 @@ In đậm ở `inventory-service` và `checkout/flashsale` = phần Flash Sale c
 1. Service chỉ đọc/ghi **database của chính mình**; tài khoản DB riêng cho từng service (`infrastructure/mysql/init`).
 2. Gọi giữa service: Feign đồng bộ tới `/internal/**` kèm service token, hoặc sự kiện RabbitMQ. Gateway **không** định tuyến `/internal/**`.
 3. `libs/platform-commons` chỉ chứa mã kỹ thuật; **không** chia sẻ entity/DTO nghiệp vụ. Phía gọi tự định nghĩa DTO của Feign client.
-4. Hướng gọi hợp lệ: Order → Product, Inventory, Flash Sale · Flash Sale → Inventory. Không có chiều ngược lại và không có vòng.
+4. Hướng gọi hợp lệ (theo `docs/api/API_CATALOG.md`): Order → Product, Inventory, Flash Sale · Flash Sale → Product, Inventory · Inventory → Product. Không có chiều ngược lại và không có vòng; danh sách này khớp với `trusted-callers` trong `application.yml` của service đích.
 5. Frontend chỉ gọi `/api/**` qua Gateway.
 
 ## 6. Migration

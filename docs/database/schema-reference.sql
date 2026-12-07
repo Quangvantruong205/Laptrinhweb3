@@ -1,27 +1,27 @@
 -- ============================================================================
--- FROZEN REFERENCE: V1 BASELINE (schema v2.1). Do NOT edit and do NOT use to create databases.
--- The real schema = per-service Flyway migrations in services/*/src/main/resources/db/migration/
--- (V2 exists for order-service and inventory-service). See docs/database/README.md.
+-- BẢN THAM CHIẾU CỐ ĐỊNH: schema V1 ban đầu (v2.1). KHÔNG sửa và KHÔNG dùng để tạo database.
+-- Schema thật là các migration Flyway của từng service trong services/*/src/main/resources/db/migration/
+-- (nhiều service đã có thêm V2, V3). Xem docs/database/README.md.
 -- ============================================================================
 
--- Fashion E-commerce & Flash Sale (THE C.I.U-inspired educational project)
--- Schema version 2.1 - validated on MySQL 8.0.x / InnoDB. Run as a database administrator.
--- Each microservice owns one database. Do not create cross-database foreign keys.
--- Production usage: split this bootstrap script into per-service Flyway migrations.
+-- Fashion E-commerce & Flash Sale (đồ án học tập, lấy cảm hứng từ THE C.I.U)
+-- Schema v2.1, đã chạy thử trên MySQL 8.0.x / InnoDB. Chạy bằng tài khoản quản trị database.
+-- Mỗi microservice sở hữu một database. Không tạo khoá ngoại giữa các database.
+-- Khi chạy thật: tách script này thành các migration Flyway của từng service.
 --
--- Changes vs 2.0 (see README "Changelog"):
---   * Money is whole-dong DECIMAL(14,0); orders/order_items have total-consistency CHECKs.
---   * product_variants: color/size NOT NULL with defaults (NULL broke the unique key);
---     product -> variants is RESTRICT (soft delete); image/variant ownership enforced.
---   * carts: one ACTIVE cart per user (CONVERTED carts no longer block a new cart).
---   * inventory_db: outbox_events + inbox_messages added; one ACTIVE flash allocation per
---     (variant, location); movements log all four buckets; reservations unique per
---     (order, variant); one default online fulfilment location.
---   * orders: request_hash (idempotency payload check), payment_due_at, cancel_reason.
---   * flash_sale_items.allocation_status tracks the Flash Sale -> Inventory handshake.
+-- Thay đổi so với 2.0 (xem mục "Changelog" trong README):
+--   * Tiền là VND nguyên DECIMAL(14,0); orders/order_items có CHECK để tổng tiền luôn khớp.
+--   * product_variants: color/size NOT NULL có giá trị mặc định (NULL làm khoá unique mất tác dụng);
+--     product -> variants là RESTRICT (chỉ xoá mềm); ảnh và biến thể phải cùng sản phẩm.
+--   * carts: mỗi user một giỏ ACTIVE (giỏ CONVERTED không còn chặn việc tạo giỏ mới).
+--   * inventory_db: thêm outbox_events + inbox_messages; mỗi (variant, location) chỉ một allocation
+--     flash ACTIVE; nhật ký ghi cả bốn nhóm số lượng; reservation unique theo (order, variant);
+--     một kho online mặc định.
+--   * orders: request_hash (kiểm tra nội dung khi gửi lại cùng key), payment_due_at, cancel_reason.
+--   * flash_sale_items.allocation_status theo dõi việc giữ hàng giữa Flash Sale và Inventory.
 --
--- All DATETIME values are UTC. Run MySQL with default-time-zone='+00:00' and use
--- connectionTimeZone=UTC in JDBC; CURRENT_TIMESTAMP follows the session time zone.
+-- Mọi giá trị DATETIME là UTC. Chạy MySQL với default-time-zone='+00:00' và đặt
+-- connectionTimeZone=UTC trong JDBC; CURRENT_TIMESTAMP theo múi giờ của phiên kết nối.
 
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
@@ -68,8 +68,8 @@ CREATE TABLE IF NOT EXISTS user_roles (
     CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Refresh-token rotation with reuse detection: every token belongs to a family.
--- If a revoked token is presented again, revoke the whole family.
+-- Đổi refresh token có phát hiện dùng lại: mỗi token thuộc một nhóm; token đã thu hồi mà bị gửi lại
+-- thì thu hồi cả nhóm.
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     id CHAR(36) NOT NULL,
     user_id CHAR(36) NOT NULL,
@@ -108,9 +108,8 @@ CREATE TABLE IF NOT EXISTS categories (
     CONSTRAINT chk_categories_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
 ) ENGINE=InnoDB;
 
--- Search note: the default InnoDB FULLTEXT parser ignores tokens shorter than
--- innodb_ft_min_token_size (3), so short Vietnamese words such as "ao" would never match.
--- The MVP therefore searches with a prefix/contains LIKE on name (idx_products_name).
+-- FULLTEXT mặc định của InnoDB bỏ qua từ ngắn hơn 3 ký tự (innodb_ft_min_token_size), nên từ ngắn
+-- như "ao" không bao giờ khớp. MVP tìm bằng LIKE trên name (idx_products_name).
 CREATE TABLE IF NOT EXISTS products (
     id CHAR(36) NOT NULL,
     category_id CHAR(36) NOT NULL,
@@ -129,10 +128,10 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT chk_products_status CHECK (status IN ('DRAFT', 'ACTIVE', 'INACTIVE', 'ARCHIVED'))
 ) ENGINE=InnoDB;
 
--- color_name / size_label are NOT NULL on purpose: a UNIQUE key treats NULLs as distinct,
--- which would allow duplicate free-size variants. Use 'DEFAULT' / 'ONE_SIZE' when n/a.
--- Business rows are never hard-deleted: deactivate via status. Deleting a product that still
--- has variants is blocked (RESTRICT) because inventory/orders reference variant ids externally.
+-- color_name / size_label cố ý NOT NULL: khoá UNIQUE coi các NULL là khác nhau nên sẽ cho trùng biến thể
+-- không màu/không size. Không có thì dùng 'DEFAULT' / 'ONE_SIZE'.
+-- Không xoá hẳn dữ liệu nghiệp vụ, chỉ đổi status. Không xoá được sản phẩm còn biến thể (RESTRICT)
+-- vì tồn kho và đơn hàng tham chiếu id biến thể.
 CREATE TABLE IF NOT EXISTS product_variants (
     id CHAR(36) NOT NULL,
     product_id CHAR(36) NOT NULL,
@@ -156,8 +155,8 @@ CREATE TABLE IF NOT EXISTS product_variants (
     CONSTRAINT chk_variants_status CHECK (status IN ('ACTIVE', 'INACTIVE', 'OUT_OF_CATALOG'))
 ) ENGINE=InnoDB;
 
--- variant_id NULL = product-level image. When set, the composite FK guarantees the
--- variant belongs to the same product as the image.
+-- variant_id NULL là ảnh chung của sản phẩm. Khi có giá trị, khoá ngoại kép đảm bảo biến thể
+-- thuộc cùng sản phẩm với ảnh.
 CREATE TABLE IF NOT EXISTS product_images (
     id CHAR(36) NOT NULL,
     product_id CHAR(36) NOT NULL,
@@ -185,8 +184,8 @@ CREATE TABLE IF NOT EXISTS product_attributes (
     CONSTRAINT fk_product_attributes_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Merchandising groups. "Featured" is a collection (no is_featured flag on products).
--- ON_SALE is derived from active Flash Sale campaigns, never stored here.
+-- Nhóm sản phẩm để trưng bày. "Nổi bật" là một bộ sưu tập (products không có cờ is_featured).
+-- Không lưu nhóm ON_SALE ở đây, sản phẩm đang giảm giá được tính lúc truy vấn.
 CREATE TABLE IF NOT EXISTS collections (
     id CHAR(36) NOT NULL,
     name VARCHAR(120) NOT NULL,
@@ -216,9 +215,8 @@ CREATE TABLE IF NOT EXISTS collection_products (
 -- ============================================================
 USE inventory_db;
 
--- Exactly one location may be flagged is_online_default (the online fulfilment location
--- used by checkout). online_default_key is NULL for all other rows, so the UNIQUE key
--- allows many NULLs but only a single 1.
+-- Chỉ một kho được đánh dấu is_online_default (kho giao hàng online dùng khi đặt hàng). Các dòng khác để
+-- online_default_key là NULL, nên khoá UNIQUE cho nhiều NULL nhưng chỉ một giá trị 1.
 CREATE TABLE IF NOT EXISTS inventory_locations (
     id CHAR(36) NOT NULL,
     code VARCHAR(40) NOT NULL,
@@ -239,9 +237,8 @@ CREATE TABLE IF NOT EXISTS inventory_locations (
     CONSTRAINT chk_inventory_location_default CHECK (is_online_default = 0 OR location_type = 'ONLINE_WAREHOUSE')
 ) ENGINE=InnoDB;
 
--- Stock rows are created by the Inventory admin API after validating the variant with
--- Product Service. version is for diagnostics/optimistic admin edits; correctness on the
--- hot path comes from row locks / conditional updates, not from version.
+-- Dòng tồn kho do API admin của Inventory tạo sau khi kiểm tra biến thể với Product Service. Cột version chỉ để
+-- theo dõi và sửa tay; tính đúng khi bán dựa vào khoá dòng và lệnh UPDATE có điều kiện, không dựa vào version.
 CREATE TABLE IF NOT EXISTS inventory_stock (
     variant_id CHAR(36) NOT NULL COMMENT 'External Product Service variant ID',
     location_id CHAR(36) NOT NULL,
@@ -264,15 +261,14 @@ CREATE TABLE IF NOT EXISTS inventory_stock (
     )
 ) ENGINE=InnoDB;
 
--- One allocation = quantity of one variant at one location earmarked for one campaign item.
--- Quantity semantics:
---   available_qty  can still be reserved
---   reserved_qty   held by HELD reservations
---   sold_qty       confirmed sales
---   released_qty   returned to regular stock when the campaign/allocation was CLOSED
--- A reservation release moves reserved_qty back to available_qty (NOT to released_qty).
--- Invariant (reconciliation job): stock.flash_available_qty = available_qty of the single
--- ACTIVE allocation for that (variant, location), or 0 when none is ACTIVE.
+-- Một allocation = số lượng của một biến thể tại một kho, dành riêng cho một item Flash Sale.
+--   available_qty  còn giữ chỗ được
+--   reserved_qty   đang được giữ bởi reservation HELD
+--   sold_qty       đã bán
+--   released_qty   đã trả về tồn kho thường khi chiến dịch/allocation CLOSED
+-- Huỷ giữ chỗ thì chuyển reserved_qty về available_qty (không phải released_qty).
+-- Job đối soát kiểm tra: stock.flash_available_qty = available_qty của allocation ACTIVE duy nhất
+-- cho (variant, location), hoặc 0 nếu không có allocation ACTIVE.
 CREATE TABLE IF NOT EXISTS flash_sale_allocations (
     id CHAR(36) NOT NULL,
     campaign_item_id CHAR(36) NOT NULL COMMENT 'External Flash Sale Service item ID',
@@ -309,7 +305,7 @@ CREATE TABLE IF NOT EXISTS flash_sale_allocations (
     CONSTRAINT chk_flash_allocation_closed_empty CHECK (status = 'ACTIVE' OR available_qty = 0)
 ) ENGINE=InnoDB;
 
--- Rows are created lazily: INSERT ... ON DUPLICATE KEY UPDATE (no-op) then SELECT ... FOR UPDATE.
+-- Tạo dòng khi cần: INSERT ... ON DUPLICATE KEY UPDATE (không đổi gì) rồi SELECT ... FOR UPDATE.
 CREATE TABLE IF NOT EXISTS flash_sale_user_limits (
     campaign_item_id CHAR(36) NOT NULL COMMENT 'External Flash Sale Service item ID',
     user_id CHAR(36) NOT NULL COMMENT 'External Auth Service user ID',
@@ -325,11 +321,9 @@ CREATE TABLE IF NOT EXISTS flash_sale_user_limits (
     )
 ) ENGINE=InnoDB;
 
--- One reservation per (order, variant). order_id is generated by Order Service before the
--- order row is inserted (status CREATING), so (order_id, variant_id) is the natural
--- idempotency key: repeating the request returns the existing reservation.
--- expires_at here is the AUTHORITATIVE hold expiry; Order Service learns about it through
--- the inventory.reservation-expired event.
+-- Mỗi (order, variant) một reservation. Order Service sinh order_id trước khi thêm dòng đơn hàng (CREATING),
+-- nên (order_id, variant_id) là khoá chống trùng: gửi lại request thì trả reservation đã có.
+-- expires_at ở đây là hạn giữ hàng chính thức; Order Service biết qua sự kiện inventory.reservation-expired.
 CREATE TABLE IF NOT EXISTS reservations (
     id CHAR(36) NOT NULL,
     order_id CHAR(36) NOT NULL COMMENT 'External Order Service ID (pre-generated)',
@@ -365,10 +359,10 @@ CREATE TABLE IF NOT EXISTS reservations (
     )
 ) ENGINE=InnoDB;
 
--- Append-only audit log. Every movement records the signed delta and the resulting balance
--- of all four buckets, so any stock row can be rebuilt/verified from the log.
--- reference_id = reservation id for reservation movements, allocation id for allocate/close.
--- UNIQUE (reference_type, reference_id, movement_type) makes each movement idempotent.
+-- Nhật ký chỉ thêm, không sửa. Mỗi lần thay đổi lưu số chênh lệch và số dư của cả bốn nhóm số lượng, nên có thể
+-- dựng lại hoặc kiểm tra bất kỳ dòng tồn kho nào từ nhật ký.
+-- reference_id = id reservation (thay đổi do giữ chỗ) hoặc id allocation (allocate/close).
+-- UNIQUE (reference_type, reference_id, movement_type) giúp mỗi thay đổi chỉ được ghi một lần.
 CREATE TABLE IF NOT EXISTS inventory_movements (
     id CHAR(36) NOT NULL,
     variant_id CHAR(36) NOT NULL,
@@ -401,9 +395,8 @@ CREATE TABLE IF NOT EXISTS inventory_movements (
         after_on_hand >= 0 AND after_regular >= 0 AND after_flash >= 0 AND after_reserved >= 0)
 ) ENGINE=InnoDB;
 
--- Inventory publishes inventory.reservation-expired (outbox) and consumes order.confirmed,
--- order.cancelled, order.expired (inbox). Outbox publishers with several instances must
--- claim rows with SELECT ... FOR UPDATE SKIP LOCKED.
+-- Inventory gửi inventory.reservation-expired (outbox) và nhận order.confirmed, order.cancelled, order.expired
+-- (inbox). Khi chạy nhiều instance, bên gửi outbox phải lấy dòng bằng SELECT ... FOR UPDATE SKIP LOCKED.
 CREATE TABLE IF NOT EXISTS outbox_events (
     id CHAR(36) NOT NULL,
     aggregate_type VARCHAR(80) NOT NULL,
@@ -436,8 +429,8 @@ CREATE TABLE IF NOT EXISTS inbox_messages (
 -- ============================================================
 USE order_db;
 
--- Exactly one ACTIVE cart per user. active_user_id is NULL for CONVERTED carts, so a user
--- keeps a history of converted carts and can still create a new active one.
+-- Mỗi user chỉ một giỏ ACTIVE. Giỏ CONVERTED để active_user_id là NULL, nên user vẫn giữ lịch sử giỏ cũ
+-- và tạo được giỏ mới.
 CREATE TABLE IF NOT EXISTS carts (
     id CHAR(36) NOT NULL,
     user_id CHAR(36) NOT NULL COMMENT 'External Auth Service user ID',
@@ -499,12 +492,10 @@ CREATE TABLE IF NOT EXISTS customer_addresses (
     KEY idx_customer_addresses_user (user_id, is_default)
 ) ENGINE=InnoDB;
 
--- id is generated by the application BEFORE any call to Inventory and is the reservation
--- order_id. Money is whole VND (DECIMAL(14,0)).
--- Idempotency: (user_id, idempotency_key) is unique and request_hash (SHA-256 hex of the
--- canonical request body) must match on replay; same key + different hash => 422.
--- payment_due_at is informational for the UI/payment flow; the authoritative hold expiry
--- lives in inventory_db.reservations.expires_at.
+-- id do ứng dụng sinh TRƯỚC khi gọi Inventory và chính là order_id của reservation. Tiền là VND nguyên.
+-- Chống trùng: (user_id, idempotency_key) là unique và request_hash (SHA-256 của body) phải khớp khi gửi lại;
+-- cùng key mà khác hash thì trả 422. payment_due_at chỉ để hiển thị; hạn giữ hàng chính thức nằm ở
+-- inventory_db.reservations.expires_at.
 CREATE TABLE IF NOT EXISTS orders (
     id CHAR(36) NOT NULL,
     order_number VARCHAR(40) NOT NULL,
@@ -593,9 +584,8 @@ CREATE TABLE IF NOT EXISTS payment_attempts (
     CONSTRAINT chk_payment_attempt_status CHECK (status IN ('INITIATED', 'SUCCEEDED', 'FAILED', 'REFUNDED'))
 ) ENGINE=InnoDB;
 
--- The saga row is inserted in the SAME transaction as the order row (status CREATING),
--- before any call to Product/Inventory. A recovery job picks up RUNNING/COMPENSATING sagas
--- whose next_retry_at has passed.
+-- Dòng saga được thêm CÙNG transaction với đơn hàng (CREATING), trước khi gọi Product/Inventory.
+-- Job khôi phục xử lý các saga RUNNING/COMPENSATING đã quá next_retry_at.
 CREATE TABLE IF NOT EXISTS checkout_sagas (
     id CHAR(36) NOT NULL,
     order_id CHAR(36) NOT NULL,
@@ -663,12 +653,12 @@ CREATE TABLE IF NOT EXISTS flash_sale_campaigns (
     CONSTRAINT chk_flash_campaign_status CHECK (status IN ('DRAFT', 'SCHEDULED', 'ACTIVE', 'ENDED', 'CANCELLED'))
 ) ENGINE=InnoDB;
 
--- allocation_status tracks the handshake with Inventory Service:
---   PENDING   -> publish requested, allocation not confirmed yet
---   ALLOCATED -> Inventory confirmed the allocation (idempotent by item id)
---   FAILED    -> allocation rejected (e.g. insufficient regular stock); see allocation_error
---   CLOSED    -> unreserved quantity returned to regular stock
--- A campaign may only become SCHEDULED when all its items are ALLOCATED.
+-- allocation_status theo dõi việc giữ hàng với Inventory Service:
+--   PENDING   -> đã yêu cầu publish, chưa được xác nhận giữ hàng
+--   ALLOCATED -> Inventory đã xác nhận giữ hàng (gửi lại cùng item id không giữ thêm)
+--   FAILED    -> bị từ chối (ví dụ tồn kho thường không đủ), xem allocation_error
+--   CLOSED    -> phần chưa bán đã trả về tồn kho thường
+-- Chiến dịch chỉ chuyển sang SCHEDULED khi mọi item đều ALLOCATED.
 CREATE TABLE IF NOT EXISTS flash_sale_items (
     id CHAR(36) NOT NULL,
     campaign_id CHAR(36) NOT NULL,
@@ -693,8 +683,8 @@ CREATE TABLE IF NOT EXISTS flash_sale_items (
 ) ENGINE=InnoDB;
 
 -- ============================================================
--- Suggested seed records (execute separately after creating UUIDs):
+-- Dữ liệu mẫu gợi ý (chạy riêng sau khi tạo UUID):
 -- product_db.categories: Ao, Ao-khoac, Bo, Chan-vay, Dam, Phu-kien, Quan, Yem
--- inventory_db.inventory_locations: ONLINE_MAIN (is_online_default=1), STORE_01, STORE_02 (demo only)
+-- inventory_db.inventory_locations: ONLINE_MAIN (is_online_default=1), STORE_01, STORE_02 (chỉ để demo)
 -- auth_db.roles: ROLE_USER, ROLE_ADMIN
 -- ============================================================

@@ -8,7 +8,7 @@
 
 ```text
 docs/              tài liệu nghiệp vụ, kiến trúc, DB, API, báo cáo, phân tích từng nghiệp vụ
-libs/              platform-commons (chỉ mã kỹ thuật dùng chung)
+libs/              platform-commons (chỉ mã kỹ thuật dùng chung), platform-test (hạ tầng cho test)
 services/          eureka-server, api-gateway, 5 service nghiệp vụ, notification-worker (tùy chọn)
 frontend/          React + Vite + TypeScript + Tailwind
 infrastructure/    Docker Compose, MySQL init, RabbitMQ, Redis, monitoring, dữ liệu seed, khóa dev
@@ -20,9 +20,11 @@ Chi tiết và quy ước: **[docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.
 
 ## Bắt đầu
 
-1. `cp .env.example .env` và đổi các giá trị `CHANGE_ME` (production-like: bắt đầu từ `.env.prod.example`). **Không commit `.env`.**
-2. Sinh cặp khóa RS256 dev vào `infrastructure/keys/` (không commit).
-3. Khởi tạo từng service bằng Spring Initializr theo `services/<tên>/README.md`, giữ nguyên cây thư mục có sẵn.
-4. (Sau khi có `docker-compose.yml`) `docker compose up -d`; chạy cả Flash Sale: `docker compose --profile flash-sale up -d`.
+Chạy ở thư mục gốc repo (Windows: Git Bash). Chi tiết: **[infrastructure/README.md](infrastructure/README.md)**.
 
-> Hiện tại repository mới có **khung thư mục, tài liệu, Flyway migration (V1 baseline; V2, V3 cho Order và Inventory), truy vấn đối soát và bộ kiểm thử database**. Chưa có `pom.xml`, Dockerfile, `application.yml` hay mã Java.
+1. `./scripts/init-dev-env.sh`: tạo `.env` với mật khẩu ngẫu nhiên và cặp khóa JWT dev; chạy lại sau khi kéo code mới để thêm biến mới vào `.env`. Tài khoản admin dev nằm ở `AUTH_ADMIN_EMAIL` / `AUTH_ADMIN_PASSWORD`. **Không commit `.env` và khóa.** Production-like: bắt đầu từ `.env.prod.example`.
+2. `docker compose up -d`: MySQL, Redis, RabbitMQ.
+3. `./mvnw install -DskipTests`, rồi chạy từng service, ví dụ `./mvnw -pl services/eureka-server spring-boot:run`.
+4. Frontend: `cd frontend && npm ci && npm run dev` (http://localhost:5173), gọi Gateway ở `VITE_API_BASE_URL` trong `.env` (mặc định `http://localhost:8080`).
+
+> Hiện trạng và việc còn lại: **[docs/TASKS.md](docs/TASKS.md)** mục 0. Đã có nền tảng (thư viện dùng chung, Eureka, Gateway, bảo mật, Compose hạ tầng lõi, CI) và giao diện khách dùng dữ liệu giả; auth-service đã xong (AUTH-01…06); mã nghiệp vụ các service khác đang được viết. Đưa các service vào Compose ở INF-07.

@@ -1,6 +1,6 @@
 USE order_db;
 
--- O2: an order is COMPLETED if and only if its shipment is DELIVERED
+-- O2: đơn COMPLETED khi và chỉ khi shipment đã DELIVERED
 SELECT o.id AS order_id, o.order_status, s.shipment_status
 FROM orders o
 LEFT JOIN shipments s ON s.order_id = o.id
