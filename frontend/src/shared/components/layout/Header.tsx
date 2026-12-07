@@ -1,17 +1,38 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { NAV_ITEMS, type NavItem, type NavLink } from '@/shared/config/site'
+import { Link, useLocation } from 'react-router'
+import { useAuth } from '@/features/auth/AuthContext'
+import { useCart } from '@/features/cart/CartContext'
+import type { NavItem, NavLink } from '@/shared/config/site'
 import { cn } from '@/shared/utils/cn'
 import { BagIcon, ChevronUpSmallIcon, GlobeIcon, MenuIcon, SearchIcon, UserCircleIcon } from '../icons'
 import { Logo } from './Logo'
 import { MobileDrawer } from './MobileDrawer'
+import { SearchDrawer } from './SearchDrawer'
+import { useNavItems } from './useNavItems'
 
-const ACTIVE_KEY = 'home'
+const ABOUT_PATHS = ['/about-us', '/membership', '/branches', '/careers', '/faq', '/policies', '/blog']
+
+function activeNavKey(pathname: string): string | undefined {
+  if (pathname === '/') return 'home'
+  if (pathname.startsWith('/collections')) return 'collections'
+  if (pathname.startsWith('/products')) return 'products'
+  if (pathname.startsWith('/sale')) return 'sale'
+  if (ABOUT_PATHS.some((path) => pathname.startsWith(path))) return 'about'
+  return undefined
+}
 
 const POPOVER_SHADOW =
   'shadow-[0_5px_5px_-3px_rgba(0,0,0,0.2),0_8px_10px_1px_rgba(0,0,0,0.14),0_3px_14px_2px_rgba(0,0,0,0.12)]'
 
 export function Header() {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const { pathname } = useLocation()
+  const { user } = useAuth()
+  const { count } = useCart()
+  const navItems = useNavItems()
+  const activeKey = activeNavKey(pathname)
+  const accountHref = user ? '/account' : '/login'
 
   return (
     <header className="sticky top-0 z-[1100]">
@@ -30,57 +51,59 @@ export function Header() {
           <Logo className="h-9" />
 
           <nav aria-label="Điều hướng chính" className="hidden h-full flex-1 justify-evenly xl:flex">
-            {NAV_ITEMS.map((item) => (
-              <DesktopNavItem key={item.key} item={item} active={item.key === ACTIVE_KEY} />
+            {navItems.map((item) => (
+              <DesktopNavItem key={item.key} item={item} active={item.key === activeKey} />
             ))}
           </nav>
 
           <div className="hidden items-center gap-4 text-[#434343] xl:flex">
-            <HeaderIconButton label="Tìm kiếm">
+            <HeaderIconButton label="Tìm kiếm" onClick={() => setSearchOpen(true)}>
               <SearchIcon className="size-5" />
             </HeaderIconButton>
             <HeaderIconButton label="Ngôn ngữ">
               <GlobeIcon className="size-5" />
             </HeaderIconButton>
-            <HeaderIconButton label="Giỏ hàng">
+            <CartLink count={count} className="size-6">
               <BagIcon className="size-5" />
-            </HeaderIconButton>
+            </CartLink>
           </div>
-          <a
-            href="/login"
-            className="ml-4 hidden h-9 shrink-0 items-center gap-2 rounded-2xl bg-[#434343] pr-3 pl-2 text-sm font-semibold text-white transition-colors hover:bg-[#2c2c2c] xl:inline-flex"
+          <Link
+            to={accountHref}
+            className="ml-4 hidden h-9 max-w-[180px] shrink-0 items-center gap-2 rounded-2xl bg-[#434343] pr-3 pl-2 text-sm font-semibold text-white transition-colors hover:bg-[#2c2c2c] xl:inline-flex"
           >
-            <UserCircleIcon className="size-6" />
-            Đăng nhập
-          </a>
+            <UserCircleIcon className="size-6 shrink-0" />
+            <span className="truncate">{user ? user.name : 'Đăng nhập'}</span>
+          </Link>
 
           <div className="flex items-center gap-2 text-black xl:hidden">
-            <MobileIconButton label="Tìm kiếm">
+            <MobileIconButton label="Tìm kiếm" onClick={() => setSearchOpen(true)}>
               <SearchIcon className="size-6" />
             </MobileIconButton>
-            <MobileIconButton label="Giỏ hàng">
+            <CartLink count={count} className="size-8 p-1">
               <BagIcon className="size-6" />
-            </MobileIconButton>
+            </CartLink>
             <MobileIconButton label="Ngôn ngữ">
               <GlobeIcon className="size-6" />
             </MobileIconButton>
-            <MobileIconButton label="Tài khoản" href="/login">
+            <MobileIconButton label="Tài khoản" href={accountHref}>
               <UserCircleIcon className="h-5 w-[21px]" />
             </MobileIconButton>
           </div>
         </div>
       </div>
 
-      <MobileDrawer open={drawerOpen} activeKey={ACTIVE_KEY} onClose={() => setDrawerOpen(false)} />
+      <MobileDrawer items={navItems} open={drawerOpen} activeKey={activeKey} onClose={() => setDrawerOpen(false)} />
+      <SearchDrawer open={searchOpen} onClose={() => setSearchOpen(false)} />
     </header>
   )
 }
 
-function HeaderIconButton({ label, children }: { label: string; children: ReactNode }) {
+function HeaderIconButton({ label, onClick, children }: { label: string; onClick?: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
+      onClick={onClick}
       className="grid size-6 place-items-center rounded-full p-0.5 transition-colors hover:text-black"
     >
       {children}
@@ -88,14 +111,41 @@ function HeaderIconButton({ label, children }: { label: string; children: ReactN
   )
 }
 
-function MobileIconButton({ label, href, children }: { label: string; href?: string; children: ReactNode }) {
+function CartLink({ count, className, children }: { count: number; className?: string; children: ReactNode }) {
+  return (
+    <Link
+      to="/cart"
+      aria-label={count > 0 ? `Giỏ hàng (${count} sản phẩm)` : 'Giỏ hàng'}
+      className={cn('relative grid place-items-center rounded-full transition-colors hover:text-black', className)}
+    >
+      {children}
+      {count > 0 && (
+        <span className="absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-sale px-1 text-[10px] leading-none font-semibold text-white">
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+function MobileIconButton({
+  label,
+  href,
+  onClick,
+  children,
+}: {
+  label: string
+  href?: string
+  onClick?: () => void
+  children: ReactNode
+}) {
   const className = 'grid size-8 place-items-center p-1'
   return href ? (
-    <a href={href} aria-label={label} className={className}>
+    <Link to={href} aria-label={label} className={className}>
       {children}
-    </a>
+    </Link>
   ) : (
-    <button type="button" aria-label={label} className={className}>
+    <button type="button" aria-label={label} onClick={onClick} className={className}>
       {children}
     </button>
   )
@@ -129,13 +179,13 @@ function DesktopNavItem({ item, active }: { item: NavItem; active: boolean }) {
 
   if (!item.children) {
     return (
-      <a
-        href={item.href}
+      <Link
+        to={item.href ?? '/'}
         aria-current={active ? 'page' : undefined}
         className={cn('flex h-full items-center', textClass)}
       >
         {item.label}
-      </a>
+      </Link>
     )
   }
 
@@ -179,9 +229,9 @@ function DropdownList({ links, onNavigate }: { links: NavLink[]; onNavigate: () 
         if (!link.children) {
           return (
             <li key={link.label} role="none">
-              <a role="menuitem" href={link.href} onClick={onNavigate} className={itemClass}>
+              <Link role="menuitem" to={link.href ?? '/'} onClick={onNavigate} className={itemClass}>
                 {link.label}
-              </a>
+              </Link>
             </li>
           )
         }
@@ -202,14 +252,14 @@ function DropdownList({ links, onNavigate }: { links: NavLink[]; onNavigate: () 
               <ul role="menu" className="pb-1">
                 {link.children.map((child) => (
                   <li key={child.label} role="none">
-                    <a
+                    <Link
                       role="menuitem"
-                      href={child.href}
+                      to={child.href ?? '/'}
                       onClick={onNavigate}
                       className="block py-1.5 pr-4 pl-8 text-sm leading-6 text-[#434343] transition-colors hover:bg-black/4"
                     >
                       {child.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>

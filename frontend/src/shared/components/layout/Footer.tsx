@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useState, type ReactNode } from 'react'
 import {
   FOOTER_COLUMNS,
@@ -45,9 +46,9 @@ function DesktopFooter() {
               <ul className="mt-6 flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className="text-sm text-black hover:underline">
+                    <Link to={link.href} className="text-sm text-black hover:underline">
                       {link.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -76,9 +77,9 @@ function MobileFooter() {
         <ul className="flex flex-col gap-3">
           {column.links.map((link) => (
             <li key={link.label}>
-              <a href={link.href} className="text-sm text-[#6d6d6d]">
+              <Link to={link.href} className="text-sm text-[#6d6d6d]">
                 {link.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>

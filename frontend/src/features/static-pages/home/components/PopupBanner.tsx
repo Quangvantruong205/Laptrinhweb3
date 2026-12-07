@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CarouselSlide } from '@/shared/components/Carousel'
@@ -52,13 +53,13 @@ export function PopupBanner({ banner }: { banner: CarouselSlide }) {
         style={{ width }}
         onClick={(e) => e.stopPropagation()}
       >
-        <a
-          href={banner.href}
+        <Link
+          to={banner.href ?? '/'}
           onClick={close}
           className="@container relative block aspect-[573/736] overflow-hidden"
         >
           {banner.render(isDesktop ? 'desktop' : 'mobile', true)}
-        </a>
+        </Link>
         <button
           type="button"
           aria-label="Đóng"

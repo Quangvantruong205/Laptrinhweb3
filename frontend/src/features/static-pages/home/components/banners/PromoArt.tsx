@@ -1,6 +1,7 @@
 import { SITE } from '@/shared/config/site'
 import { cn } from '@/shared/utils/cn'
-import { ArtButton, ArtImage, cq, type ArtProps } from './ArtPrimitives'
+import { ArtButton, ArtImage, type ArtProps } from './ArtPrimitives'
+import { cq } from './cq'
 
 const WEEKEND_PHOTOS = [
   '1515886657613-9f3515b0c78f',

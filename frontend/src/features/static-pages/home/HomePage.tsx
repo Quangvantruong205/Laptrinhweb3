@@ -6,8 +6,11 @@ import { FullWidthBanner } from './components/FullWidthBanner'
 import { PopupBanner } from './components/PopupBanner'
 import { ProductTabs } from './components/ProductTabs'
 import { HOME_CONTENT as content } from './data'
+import { useHomeProducts } from './useHomeProducts'
 
 export function HomePage() {
+  const products = useHomeProducts()
+
   return (
     <main className="flex-1 bg-page">
       <BannerSlot>
@@ -17,25 +20,25 @@ export function HomePage() {
         <Carousel slides={content.collectionSlides} />
       </BannerSlot>
 
-      <ProductSection products={content.highlightProducts} />
+      <ProductSection {...products.highlight} />
       <ProductTabs
-        newArrivals={content.newArrivals}
-        bestSellers={content.bestSellers}
-        onSale={content.onSale}
+        newArrivals={products.newArrivals}
+        bestSellers={products.bestSellers}
+        onSale={products.onSale}
         saleEmptyImage={content.saleEmptyImage}
       />
       <FullWidthBanner banner={content.middleBanner} />
-      <ProductSection title="Sản phẩm nổi bật" products={content.featuredA} />
+      <ProductSection title="Sản phẩm nổi bật" {...products.featuredA} />
 
       <BannerSlot>
         <Carousel slides={content.bestSellerSlides} />
       </BannerSlot>
-      <ProductSection title="Best Seller" products={content.bestSellerPicks} />
+      <ProductSection title="Best Seller" {...products.bestSellerPicks} />
 
       <BannerSlot>
         <Carousel slides={content.categorySlides} ratio="16 / 9" />
       </BannerSlot>
-      <ProductSection title="Sản phẩm nổi bật" products={content.featuredB} />
+      <ProductSection title="Sản phẩm nổi bật" {...products.featuredB} />
 
       <BlogSection posts={content.blogPosts} />
       <PopupBanner banner={content.popup} />

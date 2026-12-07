@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useIsDesktop } from '@/shared/hooks/useMediaQuery'
 import { cn } from '@/shared/utils/cn'
@@ -84,9 +85,9 @@ export function Carousel({
             )}
           >
             {slide.href ? (
-              <a href={slide.href} tabIndex={active ? 0 : -1} aria-label={slide.label} className="absolute inset-0 block">
+              <Link to={slide.href} tabIndex={active ? 0 : -1} aria-label={slide.label} className="absolute inset-0 block">
                 {content}
-              </a>
+              </Link>
             ) : (
               content
             )}

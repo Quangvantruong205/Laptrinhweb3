@@ -1,8 +1,10 @@
+import { Link } from 'react-router'
 import { useId, useState } from 'react'
 import { ProductGrid } from '@/features/catalog/components/ProductGrid'
+import { ProductGridSkeleton } from '@/features/catalog/components/ProductResults'
 import { ArrowRightIcon } from '@/shared/components/icons'
-import type { Product } from '@/shared/types/product'
 import { cn } from '@/shared/utils/cn'
+import type { HomeSection } from '../useHomeProducts'
 import { SaleEmptyState } from './SaleEmptyState'
 import { BOX_CONTAINER, TABS_BOX } from './sectionBox'
 
@@ -21,16 +23,16 @@ const VIEW_ALL_HREF: Record<TabKey, string> = {
 }
 
 interface ProductTabsProps {
-  newArrivals: Product[]
-  bestSellers: Product[]
-  onSale: Product[]
+  newArrivals: HomeSection
+  bestSellers: HomeSection
+  onSale: HomeSection
   saleEmptyImage?: string
 }
 
 export function ProductTabs({ newArrivals, bestSellers, onSale, saleEmptyImage }: ProductTabsProps) {
   const [tab, setTab] = useState<TabKey>('new')
   const baseId = useId()
-  const products = tab === 'new' ? newArrivals : tab === 'best' ? bestSellers : onSale
+  const { products, loading } = tab === 'new' ? newArrivals : tab === 'best' ? bestSellers : onSale
 
   return (
     <section className="my-4 md:my-8">
@@ -63,14 +65,16 @@ export function ProductTabs({ newArrivals, bestSellers, onSale, saleEmptyImage }
             {products.length > 0 ? (
               <>
                 <ProductGrid products={products} className="gap-2 md:gap-6" />
-                <a
-                  href={VIEW_ALL_HREF[tab]}
+                <Link
+                  to={VIEW_ALL_HREF[tab]}
                   className="mx-auto mt-6 flex h-10 w-full max-w-[220px] items-center md:mt-12 md:max-w-[328px] justify-center gap-2 rounded-2xl border-[0.8px] border-[#434343] px-3 py-2 text-sm text-[#434343] transition-colors hover:border-[#141414] hover:bg-[rgba(20,20,20,0.04)]"
                 >
                   Xem tất cả
                   <ArrowRightIcon className="size-6" />
-                </a>
+                </Link>
               </>
+            ) : loading ? (
+              <ProductGridSkeleton count={4} />
             ) : (
               <SaleEmptyState image={saleEmptyImage} />
             )}

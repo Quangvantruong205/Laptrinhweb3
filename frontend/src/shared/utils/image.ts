@@ -43,6 +43,8 @@ export function productImage(url: string, width: number): ResponsiveImage {
   if (!url.startsWith(prefix)) return { src: sizedImage(url, width, width) }
   const file = url.slice(prefix.length)
   const resized = (size: number) => `${REFERENCE_STORAGE}/${size}/images/${file}`
-  if (width <= 100) return { src: resized(100) }
+  // bản 100px chỉ có với ảnh màu, ảnh thư viện nhỏ nhất là 350px
+  if (width <= 350) return { src: resized(350) }
   return { src: resized(350), srcSet: `${resized(350)} 350w, ${resized(1000)} 1000w` }
 }
+

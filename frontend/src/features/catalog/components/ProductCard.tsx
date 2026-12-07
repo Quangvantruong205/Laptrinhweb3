@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { Link } from 'react-router'
+import { useState, type ReactNode } from 'react'
 import { CartIcon, HeartIcon } from '@/shared/components/icons'
 import { useCurrency } from '@/shared/context/CurrencyContext'
 import type { Product, ProductBadge } from '@/shared/types/product'
 import { cn } from '@/shared/utils/cn'
-import { productImage } from '@/shared/utils/image'
+import { ProductImage } from '@/shared/components/ui/ProductImage'
 
 const BADGE_COLORS: Record<ProductBadge, string> = {
   New: 'bg-[#85a1fc]',
@@ -12,15 +13,12 @@ const BADGE_COLORS: Record<ProductBadge, string> = {
 
 const MAIN_IMAGE_SIZES = '(min-width: 1024px) 330px, 50vw'
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, footer }: { product: Product; footer?: ReactNode }) {
   const { format } = useCurrency()
   const [activeColor, setActiveColor] = useState<number | null>(null)
   const [liked, setLiked] = useState(false)
   const href = `/products/${product.slug}`
-  const image = productImage(
-    (activeColor != null ? product.colorImages[activeColor] : undefined) ?? product.image,
-    600,
-  )
+  const image = (activeColor != null ? product.colors[activeColor]?.image : undefined) ?? product.image
 
   return (
     <article className="relative flex h-full flex-col rounded-[20px] border-[0.8px] border-[#ece9e9] bg-white p-2 shadow-[0_8px_22px_rgba(26,20,20,0.08)] md:p-3.5">
@@ -48,22 +46,22 @@ export function ProductCard({ product }: { product: Product }) {
         <HeartIcon filled={liked} className="size-[21px]" />
       </button>
 
-      <a href={href} className="zoom-in block rounded-[14px] bg-[#f0eff2]">
+      <Link to={href} className="zoom-in block rounded-[14px] bg-[#f0eff2]">
         <div className="aspect-square bg-[#f5f5f5] md:min-h-[200px]">
-          <img
-            src={image.src}
-            srcSet={image.srcSet}
+          <ProductImage
+            url={image}
+            width={600}
             sizes={MAIN_IMAGE_SIZES}
             alt={product.name}
             loading="lazy"
             className="size-full rounded-[14px] object-cover"
           />
         </div>
-      </a>
+      </Link>
 
       <div className="mt-2 flex flex-1 flex-col px-0.5 md:mt-4">
         <h3 className="line-clamp-2 min-h-[37.8px] text-sm leading-[1.35] font-normal text-[#171717]">
-          <a href={href}>{product.name}</a>
+          <Link to={href}>{product.name}</Link>
         </h3>
 
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 md:mt-3">
@@ -77,16 +75,17 @@ export function ProductCard({ product }: { product: Product }) {
           )}
         </div>
 
-        {product.colorImages.length > 0 && (
+        {product.colors.length > 0 && (
           <div className="mt-1.5 p-1 md:mt-3">
             <div className="no-scrollbar flex overflow-x-auto px-[3px] pt-1.5 pb-[7px]">
-              {product.colorImages.map((colorImage, i) => (
+              {product.colors.map((color, i) => (
                 <button
-                  key={colorImage}
+                  key={color.name}
                   type="button"
-                  aria-label={`Xem màu ${i + 1}`}
+                  aria-label={`Xem màu ${color.name}`}
                   aria-pressed={i === activeColor}
                   onClick={() => setActiveColor(i)}
+                  style={{ backgroundColor: color.image ? undefined : color.hex }}
                   className={cn(
                     'mr-2 size-[30px] shrink-0 overflow-hidden rounded-full bg-[#f5f5f5] transition-[box-shadow,opacity] duration-[180ms]',
                     i === activeColor
@@ -94,21 +93,25 @@ export function ProductCard({ product }: { product: Product }) {
                       : 'shadow-[0_1px_4px_rgba(36,29,25,0.12)]',
                   )}
                 >
-                  <img src={productImage(colorImage, 80).src} alt="" loading="lazy" className="size-full object-cover" />
+                  {color.image && (
+                    <ProductImage url={color.image} width={80} loading="lazy" className="size-full object-cover" />
+                  )}
                 </button>
               ))}
             </div>
           </div>
         )}
 
+        {footer}
+
         <div className="mt-auto pt-1 md:pt-2">
-          <button
-            type="button"
+          <Link
+            to={href}
             className="flex h-8 w-full items-center justify-center gap-1.5 rounded-full bg-[#202020] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-black md:h-11 md:px-4"
           >
             Mua ngay
             <CartIcon className="size-4" />
-          </button>
+          </Link>
         </div>
       </div>
     </article>

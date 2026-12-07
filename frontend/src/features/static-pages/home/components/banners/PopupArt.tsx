@@ -1,5 +1,6 @@
 import { SITE } from '@/shared/config/site'
-import { ArtButton, ArtImage, cq } from './ArtPrimitives'
+import { ArtButton, ArtImage } from './ArtPrimitives'
+import { cq } from './cq'
 
 export function PopupArt() {
   return (

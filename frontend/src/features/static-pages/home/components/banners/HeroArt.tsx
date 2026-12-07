@@ -1,4 +1,5 @@
-import { ArtButton, ArtImage, BrandMark, cq, type ArtProps } from './ArtPrimitives'
+import { ArtButton, ArtImage, BrandMark, type ArtProps } from './ArtPrimitives'
+import { cq } from './cq'
 
 const FREESHIP_BG = '#dfe6ec'
 

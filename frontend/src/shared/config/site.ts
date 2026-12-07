@@ -17,7 +17,7 @@ export interface FooterLink {
   href: string
 }
 
-// 'reference' chỉ để đối chiếu nội bộ; chuyển về 'demo' trước khi công khai hoặc triển khai (docs/business/ARCHITECTURE.md).
+// 'reference' chỉ để đối chiếu nội bộ; trước khi công khai hoặc triển khai chuyển về 'demo' và nạp infrastructure/seed/sql/product_db.demo.sql.
 export type ImageSource = 'reference' | 'demo'
 export const IMAGE_SOURCE = 'reference' as ImageSource
 export const USE_REFERENCE_IMAGES = IMAGE_SOURCE === 'reference'
@@ -40,28 +40,6 @@ export const SITE = {
 
 export const toTel = (phone: string) => `tel:${phone.replace(/\s+/g, '')}`
 
-export const COLLECTION_LINKS: NavLink[] = [
-  { label: 'Tất cả', href: '/collections' },
-  { label: 'Thu Đông 2026', href: '/collections/thu-dong-2026' },
-  { label: 'Xuân Hè 2026', href: '/collections/xuan-he-2026' },
-  { label: 'Weekend Vibes', href: '/collections/weekend-vibes' },
-  { label: 'Office Chic', href: '/collections/office-chic' },
-  { label: 'Holiday Party', href: '/collections/holiday-party' },
-  { label: 'Basic Daily', href: '/collections/basic-daily' },
-]
-
-export const CATEGORY_LINKS: NavLink[] = [
-  { label: 'Tất cả', href: '/products' },
-  { label: 'ÁO', href: '/products?category=ao' },
-  { label: 'ÁO KHOÁC', href: '/products?category=ao-khoac' },
-  { label: 'BỘ', href: '/products?category=bo' },
-  { label: 'CHÂN VÁY', href: '/products?category=chan-vay' },
-  { label: 'ĐẦM', href: '/products?category=dam' },
-  { label: 'PHỤ KIỆN', href: '/products?category=phu-kien' },
-  { label: 'QUẦN', href: '/products?category=quan' },
-  { label: 'YẾM', href: '/products?category=yem' },
-]
-
 export const POLICY_LINKS: FooterLink[] = [
   { label: 'Chính sách bán hàng', href: '/policies/ban-hang' },
   { label: 'Chính sách bảo mật', href: '/policies/bao-mat' },
@@ -83,22 +61,43 @@ export const ABOUT_LINKS: NavLink[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'home', label: 'Trang chủ', href: '/' },
-  { key: 'collections', label: 'Collections', children: COLLECTION_LINKS },
-  { key: 'products', label: 'Sản phẩm', children: CATEGORY_LINKS },
+  // useNavItems thêm bộ sưu tập và danh mục từ API vào sau mục "Tất cả"
+  { key: 'collections', label: 'Collections', children: [{ label: 'Tất cả', href: '/collections' }] },
+  { key: 'products', label: 'Sản phẩm', children: [{ label: 'Tất cả', href: '/products' }] },
   { key: 'sale', label: 'Sale', href: '/sale', tone: 'sale' },
   { key: 'about', label: 'Giới thiệu', children: ABOUT_LINKS },
 ]
 
-export const BRANCH_LINKS: FooterLink[] = [
-  { label: 'Chi nhánh Quận 1 – TP. Hồ Chí Minh', href: '/branches#q1' },
-  { label: 'Chi nhánh Quận 3 – TP. Hồ Chí Minh', href: '/branches#q3' },
-  { label: 'Chi nhánh Thủ Đức – TP. Hồ Chí Minh', href: '/branches#thu-duc' },
-  { label: 'Chi nhánh Gò Vấp – TP. Hồ Chí Minh', href: '/branches#go-vap' },
-  { label: 'Chi nhánh Cầu Giấy – Hà Nội', href: '/branches#cau-giay' },
-  { label: 'Chi nhánh Hoàn Kiếm – Hà Nội', href: '/branches#hoan-kiem' },
-  { label: 'Chi nhánh Hải Châu – Đà Nẵng', href: '/branches#hai-chau' },
-  { label: 'Chi nhánh Ninh Kiều – Cần Thơ', href: '/branches#ninh-kieu' },
+export interface Branch {
+  id: string
+  name: string
+  area: string
+  address: string
+  phone: string
+  hours: string
+}
+
+const branch = (id: string, name: string, area: string, ward: string, phone: string, houseNumber: number): Branch => ({
+  id,
+  name,
+  area,
+  address: `Số ${houseNumber} Đường Mẫu, ${ward}, ${area}`,
+  phone,
+  hours: '09:00 - 22:00',
+})
+
+export const BRANCHES: Branch[] = [
+  branch('q1', 'Chi nhánh Quận 1', 'TP. Hồ Chí Minh', 'Phường Bến Nghé, Quận 1', '0123 456 701', 12),
+  branch('q3', 'Chi nhánh Quận 3', 'TP. Hồ Chí Minh', 'Phường Võ Thị Sáu, Quận 3', '0123 456 702', 45),
+  branch('thu-duc', 'Chi nhánh Thủ Đức', 'TP. Hồ Chí Minh', 'Phường Linh Trung, TP. Thủ Đức', '0123 456 703', 88),
+  branch('go-vap', 'Chi nhánh Gò Vấp', 'TP. Hồ Chí Minh', 'Phường 10, Quận Gò Vấp', '0123 456 704', 27),
+  branch('cau-giay', 'Chi nhánh Cầu Giấy', 'Hà Nội', 'Phường Dịch Vọng, Quận Cầu Giấy', '0123 456 705', 106),
+  branch('hoan-kiem', 'Chi nhánh Hoàn Kiếm', 'Hà Nội', 'Phường Hàng Bài, Quận Hoàn Kiếm', '0123 456 706', 9),
+  branch('hai-chau', 'Chi nhánh Hải Châu', 'Đà Nẵng', 'Phường Thạch Thang, Quận Hải Châu', '0123 456 707', 63),
+  branch('ninh-kieu', 'Chi nhánh Ninh Kiều', 'Cần Thơ', 'Phường Tân An, Quận Ninh Kiều', '0123 456 708', 31),
 ]
+
+export const BRANCH_LINKS: FooterLink[] = BRANCHES.map((b) => ({ label: `${b.name} – ${b.area}`, href: `/branches#${b.id}` }))
 
 export const FOOTER_COLUMNS: { title: string; links: FooterLink[] }[] = [
   {

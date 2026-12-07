@@ -1,18 +1,20 @@
+import { Link } from 'react-router'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { NAV_ITEMS, type NavLink } from '@/shared/config/site'
+import type { NavItem, NavLink } from '@/shared/config/site'
 import { useLockBodyScroll } from '@/shared/hooks/useLockBodyScroll'
 import { cn } from '@/shared/utils/cn'
 import { ChevronUpSmallIcon } from '../icons'
 import { Logo } from './Logo'
 
 interface MobileDrawerProps {
+  items: NavItem[]
   open: boolean
-  activeKey: string
+  activeKey?: string
   onClose: () => void
 }
 
-export function MobileDrawer({ open, activeKey, onClose }: MobileDrawerProps) {
+export function MobileDrawer({ items, open, activeKey, onClose }: MobileDrawerProps) {
   const [expanded, setExpanded] = useState<string | null>(null)
   useLockBodyScroll(open)
 
@@ -56,13 +58,13 @@ export function MobileDrawer({ open, activeKey, onClose }: MobileDrawerProps) {
 
         <nav aria-label="Menu di động">
           <ul>
-            {NAV_ITEMS.map((item) => {
+            {items.map((item) => {
               const isActive = item.key === activeKey
               if (!item.children) {
                 return (
                   <li key={item.key} className="border-b-[0.8px] border-[#e5e5e5]">
-                    <a
-                      href={item.href}
+                    <Link
+                      to={item.href ?? '/'}
                       onClick={onClose}
                       aria-current={isActive ? 'page' : undefined}
                       className={cn(
@@ -72,7 +74,7 @@ export function MobileDrawer({ open, activeKey, onClose }: MobileDrawerProps) {
                       )}
                     >
                       {item.label}
-                    </a>
+                    </Link>
                   </li>
                 )
               }
@@ -131,13 +133,13 @@ function DrawerSubList({ links, onNavigate, depth = 1 }: { links: NavLink[]; onN
           </li>
         ) : (
           <li key={link.label}>
-            <a
-              href={link.href}
+            <Link
+              to={link.href ?? '/'}
               onClick={onNavigate}
               className={cn('flex min-h-8 items-center py-1 pr-4 text-[13px] text-[#434343]', padding)}
             >
               {link.label}
-            </a>
+            </Link>
           </li>
         ),
       )}

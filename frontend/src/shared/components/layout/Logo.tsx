@@ -1,10 +1,11 @@
+import { Link } from 'react-router'
 import { SITE } from '@/shared/config/site'
 import { cn } from '@/shared/utils/cn'
 
 export function Logo({ className, light = false }: { className?: string; light?: boolean }) {
   return (
-    <a
-      href="/"
+    <Link
+      to='/'
       aria-label={`${SITE.brandName} – về trang chủ`}
       className={cn('flex w-40 max-w-full shrink-0 items-center', className)}
     >
@@ -22,6 +23,6 @@ export function Logo({ className, light = false }: { className?: string; light?:
           {SITE.brandName}
         </text>
       </svg>
-    </a>
+    </Link>
   )
 }

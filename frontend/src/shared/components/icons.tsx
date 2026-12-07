@@ -88,7 +88,7 @@ export const ArrowRightIcon = (props: IconProps) => (
   </svg>
 )
 
-export const HeartIcon =({ filled = false, ...props }: IconProps & { filled?: boolean }) => (
+export const HeartIcon = ({ filled = false, ...props }: IconProps & { filled?: boolean }) => (
   <svg viewBox="0 0 24 24" strokeWidth={1.6} {...stroke} fill={filled ? 'currentColor' : 'none'} {...props}>
     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" />
   </svg>
@@ -150,5 +150,97 @@ export const StoreIcon = (props: IconProps) => (
     <path d="M4 9h16l-1.2 11H5.2L4 9Z" />
     <path d="M8.5 11.5V8a3.5 3.5 0 0 1 7 0v3.5" />
     <path d="M9.6 16.8c.5.6 1.4 1 2.4 1 1.3 0 2.2-.6 2.2-1.5 0-2-4.4-1.1-4.4-3 0-.8.9-1.4 2.1-1.4.9 0 1.6.3 2 .8" />
+  </svg>
+)
+
+export const ArrowLeftIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M19 12H5M11 18l-6-6M11 6l-6 6" />
+  </svg>
+)
+
+export const MinusIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M5 12h14" />
+  </svg>
+)
+
+export const PlusIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+
+export const CheckIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={2} {...stroke} {...props}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+)
+
+export const CheckCircleIcon = ({ checked = false, ...props }: IconProps & { checked?: boolean }) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <circle cx="12" cy="12" r="9" fill={checked ? 'currentColor' : 'none'} />
+    <path d="m8 12.2 2.8 2.8L16.2 9.6" stroke={checked ? '#fff' : 'currentColor'} />
+  </svg>
+)
+
+export const SortIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M4 7h10M4 12h7M4 17h4M17 5v14M14 16l3 3 3-3" />
+  </svg>
+)
+
+export const ZoomIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5M11 8v6M8 11h6" />
+  </svg>
+)
+
+export const LinkIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </svg>
+)
+
+export const ListIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+  </svg>
+)
+
+export const EyeIcon = ({ off = false, ...props }: IconProps & { off?: boolean }) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="3" />
+    {off && <path d="M4 4l16 16" />}
+  </svg>
+)
+
+export const PackageIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z" />
+    <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.3l8.4 4.5" />
+  </svg>
+)
+
+export const LogoutIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />
+  </svg>
+)
+
+export const BoltIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" {...solid} {...props}>
+    <path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6L13.5 2Z" />
+  </svg>
+)
+
+export const SaleTagIcon = (props: IconProps) => (
+  <svg viewBox="0 0 32 32" aria-hidden="true" {...props}>
+    <rect x="2" y="2" width="28" height="28" rx="6" fill="#e1251b" />
+    <path d="m11 21 10-10" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+    <circle cx="12" cy="12" r="2.2" fill="#fff" />
+    <circle cx="20" cy="20" r="2.2" fill="#fff" />
   </svg>
 )
