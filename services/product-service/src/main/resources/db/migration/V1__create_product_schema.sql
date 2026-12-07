@@ -1,10 +1,7 @@
--- Flyway migration V1 - Product Service (product_db)
--- Extracted unchanged from schema.sql v2.1 (CREATE DATABASE / USE removed: the database and
--- the service account are created by infrastructure/mysql/init/01-create-databases.sh).
--- Never edit a migration that has already run; add V2__*.sql instead.
+-- Lấy nguyên từ schema.sql v2.1, bỏ CREATE DATABASE / USE: database và tài khoản do
+-- infrastructure/mysql/init/01-create-databases.sh tạo. Không sửa migration đã chạy, hãy thêm file mới.
 
--- Fixes the connection character set so string literals inside CHECK constraints are stored as utf8mb4
--- regardless of the client that runs the migration.
+-- Cố định bảng mã kết nối để chuỗi trong CHECK luôn lưu dạng utf8mb4, dù chạy migration bằng client nào
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS categories (
@@ -24,9 +21,8 @@ CREATE TABLE IF NOT EXISTS categories (
     CONSTRAINT chk_categories_status CHECK (status IN ('ACTIVE', 'INACTIVE'))
 ) ENGINE=InnoDB;
 
--- Search note: the default InnoDB FULLTEXT parser ignores tokens shorter than
--- innodb_ft_min_token_size (3), so short Vietnamese words such as "ao" would never match.
--- The MVP therefore searches with a prefix/contains LIKE on name (idx_products_name).
+-- FULLTEXT mặc định của InnoDB bỏ qua từ ngắn hơn 3 ký tự (innodb_ft_min_token_size), nên từ ngắn
+-- như "ao" không bao giờ khớp. MVP tìm bằng LIKE trên name (idx_products_name).
 CREATE TABLE IF NOT EXISTS products (
     id CHAR(36) NOT NULL,
     category_id CHAR(36) NOT NULL,
@@ -45,10 +41,10 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT chk_products_status CHECK (status IN ('DRAFT', 'ACTIVE', 'INACTIVE', 'ARCHIVED'))
 ) ENGINE=InnoDB;
 
--- color_name / size_label are NOT NULL on purpose: a UNIQUE key treats NULLs as distinct,
--- which would allow duplicate free-size variants. Use 'DEFAULT' / 'ONE_SIZE' when n/a.
--- Business rows are never hard-deleted: deactivate via status. Deleting a product that still
--- has variants is blocked (RESTRICT) because inventory/orders reference variant ids externally.
+-- color_name / size_label cố ý NOT NULL: khoá UNIQUE coi các NULL là khác nhau nên sẽ cho trùng biến thể
+-- không màu/không size. Không có thì dùng 'DEFAULT' / 'ONE_SIZE'.
+-- Không xoá hẳn dữ liệu nghiệp vụ, chỉ đổi status. Không xoá được sản phẩm còn biến thể (RESTRICT)
+-- vì tồn kho và đơn hàng tham chiếu id biến thể.
 CREATE TABLE IF NOT EXISTS product_variants (
     id CHAR(36) NOT NULL,
     product_id CHAR(36) NOT NULL,
@@ -72,8 +68,8 @@ CREATE TABLE IF NOT EXISTS product_variants (
     CONSTRAINT chk_variants_status CHECK (status IN ('ACTIVE', 'INACTIVE', 'OUT_OF_CATALOG'))
 ) ENGINE=InnoDB;
 
--- variant_id NULL = product-level image. When set, the composite FK guarantees the
--- variant belongs to the same product as the image.
+-- variant_id NULL là ảnh chung của sản phẩm. Khi có giá trị, khoá ngoại kép đảm bảo biến thể
+-- thuộc cùng sản phẩm với ảnh.
 CREATE TABLE IF NOT EXISTS product_images (
     id CHAR(36) NOT NULL,
     product_id CHAR(36) NOT NULL,
@@ -101,8 +97,8 @@ CREATE TABLE IF NOT EXISTS product_attributes (
     CONSTRAINT fk_product_attributes_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Merchandising groups. "Featured" is a collection (no is_featured flag on products).
--- ON_SALE is derived from active Flash Sale campaigns, never stored here.
+-- Nhóm sản phẩm để trưng bày. "Nổi bật" là một bộ sưu tập (products không có cờ is_featured).
+-- Không lưu nhóm ON_SALE ở đây, sản phẩm đang giảm giá được tính lúc truy vấn.
 CREATE TABLE IF NOT EXISTS collections (
     id CHAR(36) NOT NULL,
     name VARCHAR(120) NOT NULL,
