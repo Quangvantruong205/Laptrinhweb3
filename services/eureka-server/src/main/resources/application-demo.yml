@@ -1,0 +1,6 @@
+# Demo (EUR-01): instance bị tắt đột ngột rời registry sau khoảng 25 giây; client bật cùng profile để rút ngắn lease
+eureka:
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 3000

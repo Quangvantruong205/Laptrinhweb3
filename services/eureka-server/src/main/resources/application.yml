@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: eureka-server
+  config:
+    # Khi dev: chạy từ thư mục module thì đọc file .env ở gốc repo; biến môi trường thật vẫn được ưu tiên
+    import: optional:file:../../.env[.properties]
+  security:
+    user:
+      name: ${EUREKA_USER:eureka}
+      # Không có giá trị mặc định: client dùng cùng mật khẩu này trong URL Eureka, thiếu thì phải dừng khởi động
+      password: ${EUREKA_PASSWORD}
+
+server:
+  port: ${SERVER_PORT:8761}
+
+eureka:
+  instance:
+    # Trùng URL mặc định để server không coi chính nó là peer và tự sao chép sang mình
+    hostname: localhost
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
