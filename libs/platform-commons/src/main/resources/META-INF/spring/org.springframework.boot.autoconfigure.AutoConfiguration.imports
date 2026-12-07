@@ -1,0 +1,5 @@
+com.fashionshop.platform.autoconfigure.PlatformCoreAutoConfiguration
+com.fashionshop.platform.autoconfigure.PlatformWebMvcAutoConfiguration
+com.fashionshop.platform.autoconfigure.PlatformSecurityAutoConfiguration
+com.fashionshop.platform.autoconfigure.PlatformFeignAutoConfiguration
+com.fashionshop.platform.autoconfigure.PlatformRabbitAutoConfiguration

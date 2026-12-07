@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: inventory-service
+
+management:
+  health:
+    rabbit:
+      enabled: false
+
+fashion:
+  security:
+    public-paths:
+      - GET /api/v1/public/**
+      - /api/v1/demo/**
+    service-token:
+      secret: inventory-secret-0123456789abcdef0123456789abcdef
+      trusted-callers:
+        order-service: order-secret-0123456789abcdef0123456789abcdef
