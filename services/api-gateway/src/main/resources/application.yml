@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: api-gateway
+  config:
+    # Khi dev: chạy từ thư mục module thì đọc file .env ở gốc repo; biến môi trường thật vẫn được ưu tiên
+    import: optional:file:../../.env[.properties]
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      password: ${REDIS_PASSWORD:}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 10s
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  health:
+    redis:
+      # Redis chỉ dùng cho rate limit (mất Redis vẫn cho request qua), nên không tính vào health của gateway
+      enabled: false
+
+fashion:
+  features:
+    flash-sale:
+      enabled: ${FASHION_FEATURES_FLASH_SALE_ENABLED:true}
+  gateway:
+    cors:
+      allowed-origins: ${FASHION_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  security:
+    # Gộp public-paths của các service; sửa bên nào thì sửa cả hai
+    public-paths:
+      - POST /api/v1/auth/register
+      - POST /api/v1/auth/login
+      - POST /api/v1/auth/refresh
+      - GET /api/v1/categories/**
+      - GET /api/v1/collections/**
+      - GET /api/v1/products/**
+      - GET /api/v1/inventory/availability
+      - /api/v1/mock-gateway/**
+      - POST /api/v1/payments/mock-callback
+      - GET /api/v1/flash-sales/**
