@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fixed service-token secrets that exist only in tests"
+condition = "AND"
+paths = ['''(^|/)src/test/''', '''^libs/platform-test/''']
+regexes = ['''^(order|inventory)-secret-0123456789abcdef''', '''^platform-test-service-secret-''']
