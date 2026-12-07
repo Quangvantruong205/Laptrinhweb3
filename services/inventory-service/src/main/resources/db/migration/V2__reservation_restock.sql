@@ -1,10 +1,6 @@
--- Flyway migration V2 - Inventory Service (inventory_db)
--- Baseline: V1 = schema.sql v2.1.
--- Why: COD orders confirm their reservation at placement, so cancelling an order before it is
--- packed must be able to return CONFIRMED stock to the shelf. V1 only allowed HELD -> RELEASED/EXPIRED.
--- New reservation status RESTOCKED = a CONFIRMED reservation whose goods went back to regular stock
--- (cancel before packing, delivery returned to sender, later: approved return).
--- New movement type RESTOCK records that change. Stock rows, allocations and user limits need no schema change.
+-- COD xác nhận giữ hàng ngay khi đặt, nên huỷ đơn trước khi đóng gói phải trả được hàng CONFIRMED về kho
+-- (V1 chỉ cho HELD -> RELEASED/EXPIRED). Thêm trạng thái RESTOCKED: reservation CONFIRMED đã trả hàng về tồn kho
+-- thường (huỷ trước khi đóng gói, giao thất bại hoàn về, sau này: trả hàng được duyệt), và loại thay đổi RESTOCK.
 
 SET NAMES utf8mb4;
 

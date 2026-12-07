@@ -1,22 +1,21 @@
--- Flyway migration V2 - Order Service (order_db)
--- Baseline: V1 = schema.sql v2.1. This migration implements the approved decisions:
---   1. COD is a payment method with its own payment_attempts row (awaiting collection -> collected).
---   2. order_status, payment_status and shipment_status are three separate state machines.
---   3. Fulfillment/shipment tracking with status history (admin actions + carrier simulator).
---   4. Cancellation window and refund handling.
---   5. Returns/refunds: data structures and states only (framework, not fully implemented in the MVP).
--- MySQL DDL is not transactional: if this script fails half-way, fix the cause, restore the
--- database from the pre-migration backup (or recreate the dev database) and run Flyway again.
+-- Theo các quyết định đã duyệt:
+-- 1. COD là một phương thức thanh toán, có dòng payment_attempts riêng (chờ thu tiền -> đã thu).
+-- 2. order_status, payment_status và shipment_status là ba trạng thái độc lập.
+-- 3. Theo dõi đóng gói, vận chuyển kèm lịch sử trạng thái (admin thao tác + giả lập hãng vận chuyển).
+-- 4. Thời hạn huỷ đơn và hoàn tiền.
+-- 5. Trả hàng, hoàn tiền: chỉ có cấu trúc dữ liệu và trạng thái (MVP chưa làm đầy đủ).
+-- DDL của MySQL không chạy trong transaction: script lỗi giữa chừng thì sửa nguyên nhân, khôi phục database từ
+-- bản sao lưu trước migration (hoặc tạo lại database dev) rồi chạy lại Flyway.
 
 SET NAMES utf8mb4;
 
 -- ============================================================
--- 1. orders: order_status + payment_status become independent state machines
+-- 1. orders: order_status và payment_status thành hai trạng thái độc lập
 -- ============================================================
 ALTER TABLE orders DROP CHECK chk_orders_status;
 ALTER TABLE orders DROP CHECK chk_orders_payment_status;
 
--- status -> order_status (indexes follow the rename automatically)
+-- status -> order_status (index tự đổi theo)
 ALTER TABLE orders RENAME COLUMN status TO order_status;
 
 ALTER TABLE orders
@@ -27,8 +26,8 @@ ALTER TABLE orders
 
 ALTER TABLE orders ALTER COLUMN payment_status SET DEFAULT 'AWAITING_PAYMENT';
 
--- Data conversion for rows created under V1 (normally none: development data only).
--- "updated_at = updated_at" keeps the original timestamp (otherwise ON UPDATE would overwrite it).
+-- Chuyển dữ liệu của các dòng tạo từ V1 (thường không có, chỉ có dữ liệu dev).
+-- "updated_at = updated_at" để giữ nguyên thời gian cũ (nếu không ON UPDATE sẽ ghi đè).
 UPDATE orders
 SET cancelled_at  = COALESCE(cancelled_at, updated_at),
     cancel_reason = COALESCE(cancel_reason, 'LEGACY_UNKNOWN'),
@@ -41,8 +40,8 @@ SET completed_at = COALESCE(completed_at, updated_at),
     updated_at   = updated_at
 WHERE order_status = 'COMPLETED';
 
--- MySQL evaluates the assignments of one UPDATE from left to right: payment_status below is
--- derived from the NEW order_status (assigned first) and the OLD payment_status (not yet changed).
+-- MySQL gán các cột của một UPDATE từ trái sang phải: payment_status bên dưới tính từ order_status MỚI
+-- (gán trước) và payment_status CŨ (chưa đổi).
 UPDATE orders
 SET order_status = CASE
         WHEN order_status IN ('PENDING_COD', 'PAID', 'PROCESSING', 'SHIPPED', 'PENDING_PAYMENT')
@@ -69,18 +68,18 @@ SET confirmed_at = COALESCE(confirmed_at, updated_at),
 WHERE order_status IN ('CONFIRMED', 'COMPLETED') AND confirmed_at IS NULL;
 
 -- order_status: CREATING -> PENDING_PAYMENT | CONFIRMED | FAILED ; PENDING_PAYMENT -> CONFIRMED | CANCELLED | EXPIRED ;
---               CONFIRMED -> COMPLETED | CANCELLED   (the transition graph is enforced by the service, see ORDER_LIFECYCLE.md)
+--   CONFIRMED -> COMPLETED | CANCELLED (service kiểm tra việc chuyển trạng thái, xem ORDER_LIFECYCLE.md)
 -- payment_status: AWAITING_PAYMENT | AWAITING_COLLECTION -> PAID | VOIDED ; PAID -> REFUND_PENDING -> REFUNDED
 ALTER TABLE orders
     ADD CONSTRAINT chk_orders_order_status CHECK (order_status IN
         ('CREATING', 'PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED', 'FAILED')),
     ADD CONSTRAINT chk_orders_payment_status CHECK (payment_status IN
         ('AWAITING_PAYMENT', 'AWAITING_COLLECTION', 'PAID', 'VOIDED', 'REFUND_PENDING', 'REFUNDED')),
-    -- COD waits for collection; every other method waits for an online payment.
+    -- COD chờ thu tiền; các phương thức khác chờ thanh toán online.
     ADD CONSTRAINT chk_orders_payment_method_state CHECK (
         (payment_status <> 'AWAITING_COLLECTION' OR payment_method = 'COD') AND
         (payment_status <> 'AWAITING_PAYMENT' OR payment_method <> 'COD')),
-    -- Allowed (order_status, payment_status) pairs. Always update both columns in ONE statement.
+    -- Các cặp (order_status, payment_status) hợp lệ. Luôn cập nhật cả hai cột trong MỘT câu lệnh.
     ADD CONSTRAINT chk_orders_status_matrix CHECK (
         (order_status = 'CREATING'        AND payment_status IN ('AWAITING_PAYMENT', 'AWAITING_COLLECTION')) OR
         (order_status = 'PENDING_PAYMENT' AND payment_status = 'AWAITING_PAYMENT') OR
@@ -99,7 +98,7 @@ ALTER TABLE orders
 CREATE INDEX idx_orders_payment_status_created ON orders (payment_status, created_at);
 
 -- ============================================================
--- 2. payment_attempts: COD + VOIDED, completion timestamp
+-- 2. payment_attempts: thêm COD, VOIDED và thời điểm hoàn tất
 -- ============================================================
 ALTER TABLE payment_attempts DROP CHECK chk_payment_attempt_method;
 ALTER TABLE payment_attempts DROP CHECK chk_payment_attempt_status;
@@ -114,21 +113,21 @@ SET completed_at = COALESCE(completed_at, updated_at),
     updated_at   = updated_at
 WHERE status <> 'INITIATED';
 
--- Attempt lifecycle: INITIATED -> SUCCEEDED | FAILED | VOIDED ; SUCCEEDED -> REFUNDED
--- COD: one attempt (INITIATED) is created when the order is placed and becomes SUCCEEDED when the
--- carrier delivers and the cash is collected; VOIDED when the order is cancelled before that.
+-- Vòng đời: INITIATED -> SUCCEEDED | FAILED | VOIDED ; SUCCEEDED -> REFUNDED
+-- COD: tạo một attempt (INITIATED) khi đặt hàng, thành SUCCEEDED khi giao hàng và thu tiền xong;
+-- VOIDED nếu đơn bị huỷ trước đó.
 ALTER TABLE payment_attempts
     ADD CONSTRAINT chk_payment_attempt_method CHECK (method IN ('COD', 'BANK_TRANSFER', 'MOCK_ONLINE')),
     ADD CONSTRAINT chk_payment_attempt_status CHECK (status IN ('INITIATED', 'SUCCEEDED', 'FAILED', 'VOIDED', 'REFUNDED')),
     ADD CONSTRAINT chk_payment_attempt_completed CHECK ((status = 'INITIATED') = (completed_at IS NULL));
 
 -- ============================================================
--- 3. shipments: shipment_status state machine (one shipment per order in the MVP)
+-- 3. shipments: trạng thái vận chuyển (MVP mỗi đơn một shipment)
 -- ============================================================
--- Created in the same transaction in which the order becomes CONFIRMED.
+-- Tạo cùng transaction lúc đơn chuyển sang CONFIRMED.
 -- PENDING -> PACKING -> PACKED -> SHIPPED -> IN_TRANSIT -> OUT_FOR_DELIVERY -> DELIVERED
---                                                           OUT_FOR_DELIVERY -> DELIVERY_FAILED -> OUT_FOR_DELIVERY | RETURNED_TO_SENDER
--- PENDING | PACKING -> CANCELLED. After PACKED the order can no longer be cancelled through the normal flow.
+-- OUT_FOR_DELIVERY -> DELIVERY_FAILED -> OUT_FOR_DELIVERY | RETURNED_TO_SENDER
+-- PENDING | PACKING -> CANCELLED. Sau PACKED không huỷ đơn theo luồng thường được nữa.
 CREATE TABLE IF NOT EXISTS shipments (
     id CHAR(36) NOT NULL,
     order_id CHAR(36) NOT NULL,
@@ -168,10 +167,10 @@ CREATE TABLE IF NOT EXISTS shipments (
 ) ENGINE=InnoDB;
 
 -- ============================================================
--- 4. order_status_history: append-only audit/timeline for all three state machines
+-- 4. order_status_history: lịch sử chỉ thêm, không sửa, cho cả ba trạng thái
 -- ============================================================
--- Every status change (ORDER, SHIPMENT, PAYMENT; RETURN and REFUND are reserved for the returns
--- framework) inserts one row in the same transaction as the change. seq gives a stable order.
+-- Mỗi lần đổi trạng thái (ORDER, SHIPMENT, PAYMENT; RETURN và REFUND để dành cho trả hàng) thêm một dòng
+-- trong cùng transaction. seq giữ thứ tự ổn định.
 CREATE TABLE IF NOT EXISTS order_status_history (
     id CHAR(36) NOT NULL,
     seq BIGINT NOT NULL AUTO_INCREMENT,
@@ -195,10 +194,10 @@ CREATE TABLE IF NOT EXISTS order_status_history (
 ) ENGINE=InnoDB;
 
 -- ============================================================
--- 5. return_requests (framework): states and structure only
+-- 5. return_requests (khung): chỉ có trạng thái và cấu trúc
 -- ============================================================
 -- REQUESTED -> APPROVED -> RECEIVED -> REFUNDED ; REQUESTED -> REJECTED ; REQUESTED | APPROVED -> CANCELLED
--- Whole-order returns in the MVP framework; line-level returns would add return_request_items in a later migration.
+-- MVP trả cả đơn; trả từng dòng thì thêm bảng return_request_items ở migration sau.
 CREATE TABLE IF NOT EXISTS return_requests (
     id CHAR(36) NOT NULL,
     order_id CHAR(36) NOT NULL,
@@ -233,11 +232,10 @@ CREATE TABLE IF NOT EXISTS return_requests (
 ) ENGINE=InnoDB;
 
 -- ============================================================
--- 6. refunds: used by cancellation (implemented) and by returns (framework)
+-- 6. refunds: dùng khi huỷ đơn (đã làm) và khi trả hàng (khung)
 -- ============================================================
--- PENDING -> SUCCEEDED | FAILED ; FAILED can be retried (a retry keeps the same row and idempotency_key).
--- The MVP refund provider is a mock that succeeds immediately; REFUND_PENDING exists for the
--- failure/retry path and for a future real gateway.
+-- PENDING -> SUCCEEDED | FAILED ; FAILED thử lại được (giữ dòng và idempotency_key cũ).
+-- MVP hoàn tiền giả lập, thành công ngay; REFUND_PENDING để cho trường hợp lỗi, thử lại và cổng thật sau này.
 CREATE TABLE IF NOT EXISTS refunds (
     id CHAR(36) NOT NULL,
     order_id CHAR(36) NOT NULL,

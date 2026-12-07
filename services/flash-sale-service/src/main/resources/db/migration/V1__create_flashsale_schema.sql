@@ -1,10 +1,7 @@
--- Flyway migration V1 - Flash Sale Service (flashsale_db)
--- Extracted unchanged from schema.sql v2.1 (CREATE DATABASE / USE removed: the database and
--- the service account are created by infrastructure/mysql/init/01-create-databases.sh).
--- Never edit a migration that has already run; add V2__*.sql instead.
+-- Lấy nguyên từ schema.sql v2.1, bỏ CREATE DATABASE / USE: database và tài khoản do
+-- infrastructure/mysql/init/01-create-databases.sh tạo. Không sửa migration đã chạy, hãy thêm file mới.
 
--- Fixes the connection character set so string literals inside CHECK constraints are stored as utf8mb4
--- regardless of the client that runs the migration.
+-- Cố định bảng mã kết nối để chuỗi trong CHECK luôn lưu dạng utf8mb4, dù chạy migration bằng client nào
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS flash_sale_campaigns (
@@ -24,12 +21,12 @@ CREATE TABLE IF NOT EXISTS flash_sale_campaigns (
     CONSTRAINT chk_flash_campaign_status CHECK (status IN ('DRAFT', 'SCHEDULED', 'ACTIVE', 'ENDED', 'CANCELLED'))
 ) ENGINE=InnoDB;
 
--- allocation_status tracks the handshake with Inventory Service:
---   PENDING   -> publish requested, allocation not confirmed yet
---   ALLOCATED -> Inventory confirmed the allocation (idempotent by item id)
---   FAILED    -> allocation rejected (e.g. insufficient regular stock); see allocation_error
---   CLOSED    -> unreserved quantity returned to regular stock
--- A campaign may only become SCHEDULED when all its items are ALLOCATED.
+-- allocation_status theo dõi việc giữ hàng với Inventory Service:
+--   PENDING   -> đã yêu cầu publish, chưa được xác nhận giữ hàng
+--   ALLOCATED -> Inventory đã xác nhận giữ hàng (gửi lại cùng item id không giữ thêm)
+--   FAILED    -> bị từ chối (ví dụ tồn kho thường không đủ), xem allocation_error
+--   CLOSED    -> phần chưa bán đã trả về tồn kho thường
+-- Chiến dịch chỉ chuyển sang SCHEDULED khi mọi item đều ALLOCATED.
 CREATE TABLE IF NOT EXISTS flash_sale_items (
     id CHAR(36) NOT NULL,
     campaign_id CHAR(36) NOT NULL,

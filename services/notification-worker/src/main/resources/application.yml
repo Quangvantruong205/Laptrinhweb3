@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: notification-worker
+  config:
+    # Khi dev: chạy từ thư mục module thì đọc file .env ở gốc repo; biến môi trường thật vẫn được ưu tiên
+    import: optional:file:../../.env[.properties]
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_DEFAULT_USER:fashion}
+    password: ${RABBITMQ_DEFAULT_PASS:}
+
+server:
+  port: ${SERVER_PORT:8086}

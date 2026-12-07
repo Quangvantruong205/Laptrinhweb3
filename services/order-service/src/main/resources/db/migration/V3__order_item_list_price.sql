@@ -1,20 +1,15 @@
--- Flyway migration V3 - Order Service (order_db)
--- Baseline: V1 = schema.sql v2.1, V2 = order/payment/shipment state machines, refunds, returns framework.
--- Source: comparison with the reference ERD (docs/business/DOI_CHIEU_ERD.md), ERD order_items.list_price.
--- Adopted into the MVP:
---   order_items.list_price = the variant's regular (list) price at checkout, snapshotted next to
---   unit_price = the price actually charged (flash sale price, or the regular price).
---   It lets the order page show the original price and lets reports compute the promotional discount:
---   (list_price - unit_price) * quantity. discount_amount stays reserved for other discounts (Phase 2 coupons).
--- Not adopted: unit_cost_at_sale (FIFO costing is out of scope), tax_amount (retail prices include VAT),
---   coupon_id and recipient_email (Phase 2, together with coupons and notifications).
+-- Lấy từ đối chiếu ERD (docs/business/DOI_CHIEU_ERD.md), order_items.list_price:
+-- list_price = giá niêm yết của biến thể lúc đặt hàng, lưu cạnh unit_price = giá thực trả (giá flash sale hoặc giá
+-- thường). Nhờ đó trang đơn hàng hiện được giá gốc và báo cáo tính được tiền giảm: (list_price - unit_price) * quantity.
+-- discount_amount để dành cho giảm giá khác (mã giảm giá ở giai đoạn 2).
+-- Không lấy: unit_cost_at_sale (không tính giá vốn FIFO), tax_amount (giá bán lẻ đã gồm VAT),
+-- coupon_id và recipient_email (giai đoạn 2).
 
 SET NAMES utf8mb4;
 
 ALTER TABLE order_items ADD COLUMN list_price DECIMAL(14,0) NULL AFTER image_url_snapshot;
 
--- Rows created before V3: the best available value is the price that was charged
--- (for an old flash sale line the real list price is unknown).
+-- Dòng tạo trước V3: dùng giá đã trả làm giá trị gần đúng nhất (dòng flash sale cũ không biết giá niêm yết thật).
 UPDATE order_items SET list_price = unit_price WHERE list_price IS NULL;
 
 ALTER TABLE order_items

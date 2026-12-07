@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: inventory-service
+  config:
+    # Khi dev: chạy từ thư mục module thì đọc file .env ở gốc repo; biến môi trường thật vẫn được ưu tiên
+    import: optional:file:../../.env[.properties]
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/inventory_db
+    username: ${INVENTORY_DB_USER:inventory_svc}
+    password: ${INVENTORY_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_DEFAULT_USER:fashion}
+    password: ${RABBITMQ_DEFAULT_PASS:}
+
+server:
+  port: ${SERVER_PORT:8083}
+
+fashion:
+  security:
+    public-paths:
+      - GET /api/v1/inventory/availability
+    service-token:
+      secret: ${SERVICE_TOKEN_SECRET_INVENTORY:}
+      trusted-callers:
+        order-service: ${SERVICE_TOKEN_SECRET_ORDER:}
+        flash-sale-service: ${SERVICE_TOKEN_SECRET_FLASHSALE:}
