@@ -1,10 +1,7 @@
--- Flyway migration V1 - Auth Service (auth_db)
--- Extracted unchanged from schema.sql v2.1 (CREATE DATABASE / USE removed: the database and
--- the service account are created by infrastructure/mysql/init/01-create-databases.sh).
--- Never edit a migration that has already run; add V2__*.sql instead.
+-- Lấy nguyên từ schema.sql v2.1, bỏ CREATE DATABASE / USE: database và tài khoản do
+-- infrastructure/mysql/init/01-create-databases.sh tạo. Không sửa migration đã chạy, hãy thêm file mới.
 
--- Fixes the connection character set so string literals inside CHECK constraints are stored as utf8mb4
--- regardless of the client that runs the migration.
+-- Cố định bảng mã kết nối để chuỗi trong CHECK luôn lưu dạng utf8mb4, dù chạy migration bằng client nào
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS users (
@@ -38,8 +35,8 @@ CREATE TABLE IF NOT EXISTS user_roles (
     CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- Refresh-token rotation with reuse detection: every token belongs to a family.
--- If a revoked token is presented again, revoke the whole family.
+-- Đổi refresh token có phát hiện dùng lại: mỗi token thuộc một nhóm; token đã thu hồi mà bị gửi lại
+-- thì thu hồi cả nhóm.
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     id CHAR(36) NOT NULL,
     user_id CHAR(36) NOT NULL,

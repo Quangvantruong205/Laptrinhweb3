@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: auth-service
+  config:
+    # Khi dev: chạy từ thư mục module thì đọc file .env ở gốc repo; biến môi trường thật vẫn được ưu tiên
+    import: optional:file:../../.env[.properties]
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/auth_db
+    username: ${AUTH_DB_USER:auth_svc}
+    password: ${AUTH_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+server:
+  port: ${SERVER_PORT:8081}
+
+fashion:
+  auth:
+    jwt:
+      # private-key-location: platform-commons lấy mặc định từ AUTH_JWT_PRIVATE_KEY_PATH, cạnh khoá công khai
+      access-token-ttl: ${JWT_ACCESS_TTL_MINUTES:15}m
+    refresh-token-ttl: ${JWT_REFRESH_TTL_DAYS:7}d
+    admin:
+      email: ${AUTH_ADMIN_EMAIL:}
+      password: ${AUTH_ADMIN_PASSWORD:}
+  security:
+    public-paths:
+      - POST /api/v1/auth/register
+      - POST /api/v1/auth/login
+      - POST /api/v1/auth/refresh
