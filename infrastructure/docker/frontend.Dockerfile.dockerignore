@@ -1,0 +1,8 @@
+# Dùng thay .dockerignore ở gốc repo khi build frontend.Dockerfile: chỉ đưa mã frontend và cấu hình Nginx vào
+*
+!frontend/
+frontend/node_modules/
+frontend/dist/
+frontend/tests/
+frontend/.env*
+!infrastructure/docker/nginx.conf

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Shared image for every Spring service. Build from the repository root:
+# Image dùng chung cho mọi service Spring. Build từ gốc repo:
 #   docker build -f infrastructure/docker/spring-service.Dockerfile \
 #     --build-arg SERVICE=product-service --build-arg PORT=8082 -t fashion-shop-product-service .
 
@@ -7,15 +7,15 @@ FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /workspace
 COPY . .
 ARG SERVICE
-# sh: mvnw loses its executable bit when committed from Windows
+# Gọi qua sh vì commit từ Windows làm mvnw mất quyền thực thi
 RUN --mount=type=cache,target=/root/.m2 \
     sh ./mvnw -B -ntp -q -pl "services/${SERVICE:?Pass --build-arg SERVICE=<directory under services/>}" -am \
         package -Dmaven.test.skip=true
-# Dependencies change less often than the code, so they get their own image layers
+# Thư viện ít thay đổi hơn mã nên tách thành layer riêng để build lại nhanh
 RUN java -Djarmode=tools -jar services/$SERVICE/target/$SERVICE-*.jar extract --layers --launcher --destination /layers
 
 FROM eclipse-temurin:21-jre-alpine
-# UID 1000 matches the first user on most Linux hosts, so keys mounted from there stay readable
+# UID 1000 trùng user đầu tiên trên đa số máy Linux nên đọc được khoá mount từ máy host
 RUN addgroup -g 1000 app && adduser -D -u 1000 -G app app
 WORKDIR /app
 COPY --from=build /layers/dependencies/ ./
@@ -25,7 +25,7 @@ COPY --from=build /layers/application/ ./
 USER app
 
 ARG PORT=8080
-# Spring resolves ${HOSTNAME:} at startup, so every replica logs its own container id
+# Spring thay ${HOSTNAME:} lúc khởi động nên mỗi bản sao ghi log kèm id container của mình
 ENV SERVER_PORT=$PORT \
     TZ=UTC \
     JAVA_TOOL_OPTIONS="-Xmx256m -XX:+ExitOnOutOfMemoryError" \

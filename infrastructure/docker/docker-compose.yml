@@ -4,6 +4,39 @@ x-common: &common
   restart: unless-stopped
   networks: [fashion-net]
 
+x-spring-build: &spring-build
+  context: ../..
+  dockerfile: infrastructure/docker/spring-service.Dockerfile
+
+# Không đặt container_name và không publish cổng để chạy được --scale
+x-spring: &spring
+  <<: *common
+  secrets: [jwt-public]
+  mem_limit: 512m
+
+x-jvm-env: &jvm-env
+  SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+  JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xmx256m} -XX:+ExitOnOutOfMemoryError
+
+x-platform-env: &platform-env
+  <<: *jvm-env
+  EUREKA_HOST: eureka-server
+  EUREKA_USER: ${EUREKA_USER:-eureka}
+  EUREKA_PASSWORD: ${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env}
+  JWT_PUBLIC_KEY_PATH: /run/secrets/jwt-public
+  # MYSQL_PORT trong .env là cổng phía máy host, trong mạng Docker luôn là 3306
+  MYSQL_HOST: mysql
+  MYSQL_PORT: 3306
+
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+x-rabbitmq-env: &rabbitmq-env
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+  RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+
 services:
   mysql:
     <<: *common
@@ -74,9 +107,175 @@ services:
       start_period: 30s
     mem_limit: 512m
 
+  eureka-server:
+    <<: *common
+    build:
+      <<: *spring-build
+      args: { SERVICE: eureka-server, PORT: 8761 }
+    environment:
+      <<: *jvm-env
+      EUREKA_USER: ${EUREKA_USER:-eureka}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env}
+    ports: ["127.0.0.1:${EUREKA_DASHBOARD_PORT:-8761}:8761"]
+    mem_limit: 384m
+
+  api-gateway:
+    <<: *spring
+    build:
+      <<: *spring-build
+      args: { SERVICE: api-gateway, PORT: 8080 }
+    environment:
+      <<: [*platform-env, *redis-env]
+      FASHION_CORS_ALLOWED_ORIGINS: ${FASHION_CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      FASHION_FEATURES_FLASH_SALE_ENABLED: ${FASHION_FEATURES_FLASH_SALE_ENABLED:-true}
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  auth-service:
+    <<: *spring
+    build:
+      <<: *spring-build
+      args: { SERVICE: auth-service, PORT: 8081 }
+    environment:
+      <<: *platform-env
+      # Chế độ split: datasource dùng tài khoản _app, Flyway dùng tài khoản _migrate (xem .env.prod.example)
+      AUTH_DB_USER: ${AUTH_DB_USER:-auth_svc}
+      AUTH_DB_PASSWORD: ${AUTH_DB_APP_PASSWORD:-${AUTH_DB_PASSWORD:-}}
+      SPRING_FLYWAY_USER: ${AUTH_DB_MIGRATION_USER:-${AUTH_DB_USER:-auth_svc}}
+      SPRING_FLYWAY_PASSWORD: ${AUTH_DB_MIGRATION_PASSWORD:-${AUTH_DB_PASSWORD:-}}
+      AUTH_JWT_PRIVATE_KEY_PATH: /run/secrets/jwt-private
+      JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES:-15}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-7}
+      AUTH_ADMIN_EMAIL: ${AUTH_ADMIN_EMAIL:-}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:-}
+    # Chỉ auth-service nhận khoá bí mật để ký JWT
+    secrets: [jwt-public, jwt-private]
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  product-service:
+    <<: *spring
+    build:
+      <<: *spring-build
+      args: { SERVICE: product-service, PORT: 8082 }
+    environment:
+      <<: [*platform-env, *redis-env]
+      PRODUCT_DB_USER: ${PRODUCT_DB_USER:-product_svc}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_APP_PASSWORD:-${PRODUCT_DB_PASSWORD:-}}
+      SPRING_FLYWAY_USER: ${PRODUCT_DB_MIGRATION_USER:-${PRODUCT_DB_USER:-product_svc}}
+      SPRING_FLYWAY_PASSWORD: ${PRODUCT_DB_MIGRATION_PASSWORD:-${PRODUCT_DB_PASSWORD:-}}
+      SERVICE_TOKEN_SECRET_ORDER: ${SERVICE_TOKEN_SECRET_ORDER:-}
+      SERVICE_TOKEN_SECRET_FLASHSALE: ${SERVICE_TOKEN_SECRET_FLASHSALE:-}
+      SERVICE_TOKEN_SECRET_INVENTORY: ${SERVICE_TOKEN_SECRET_INVENTORY:-}
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  inventory-service:
+    <<: *spring
+    build:
+      <<: *spring-build
+      args: { SERVICE: inventory-service, PORT: 8083 }
+    environment:
+      <<: [*platform-env, *rabbitmq-env]
+      INVENTORY_DB_USER: ${INVENTORY_DB_USER:-inventory_svc}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_APP_PASSWORD:-${INVENTORY_DB_PASSWORD:-}}
+      SPRING_FLYWAY_USER: ${INVENTORY_DB_MIGRATION_USER:-${INVENTORY_DB_USER:-inventory_svc}}
+      SPRING_FLYWAY_PASSWORD: ${INVENTORY_DB_MIGRATION_PASSWORD:-${INVENTORY_DB_PASSWORD:-}}
+      SERVICE_TOKEN_SECRET_INVENTORY: ${SERVICE_TOKEN_SECRET_INVENTORY:-}
+      SERVICE_TOKEN_SECRET_ORDER: ${SERVICE_TOKEN_SECRET_ORDER:-}
+      SERVICE_TOKEN_SECRET_FLASHSALE: ${SERVICE_TOKEN_SECRET_FLASHSALE:-}
+      FASHION_INVENTORY_LOW_STOCK_DEFAULT: ${FASHION_INVENTORY_LOW_STOCK_DEFAULT:-5}
+    depends_on:
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  order-service:
+    <<: *spring
+    build:
+      <<: *spring-build
+      args: { SERVICE: order-service, PORT: 8084 }
+    environment:
+      <<: [*platform-env, *rabbitmq-env]
+      ORDER_DB_USER: ${ORDER_DB_USER:-order_svc}
+      ORDER_DB_PASSWORD: ${ORDER_DB_APP_PASSWORD:-${ORDER_DB_PASSWORD:-}}
+      SPRING_FLYWAY_USER: ${ORDER_DB_MIGRATION_USER:-${ORDER_DB_USER:-order_svc}}
+      SPRING_FLYWAY_PASSWORD: ${ORDER_DB_MIGRATION_PASSWORD:-${ORDER_DB_PASSWORD:-}}
+      SERVICE_TOKEN_SECRET_ORDER: ${SERVICE_TOKEN_SECRET_ORDER:-}
+      FASHION_FEATURES_FLASH_SALE_ENABLED: ${FASHION_FEATURES_FLASH_SALE_ENABLED:-true}
+      FASHION_RETURNS_ENABLED: ${FASHION_RETURNS_ENABLED:-false}
+      FASHION_RETURNS_WINDOW_DAYS: ${FASHION_RETURNS_WINDOW_DAYS:-7}
+      FASHION_PAYMENT_MOCK_ENDPOINT_ENABLED: ${FASHION_PAYMENT_MOCK_ENDPOINT_ENABLED:-false}
+      FASHION_PAYMENT_MOCK_GATEWAY_ENABLED: ${FASHION_PAYMENT_MOCK_GATEWAY_ENABLED:-false}
+      FASHION_PAYMENT_CALLBACK_SECRET: ${FASHION_PAYMENT_CALLBACK_SECRET:-}
+      FASHION_SHIPPING_FEE_STANDARD: ${FASHION_SHIPPING_FEE_STANDARD:-30000}
+      FASHION_SHIPPING_FEE_EXPRESS: ${FASHION_SHIPPING_FEE_EXPRESS:-50000}
+      FASHION_SHIPMENT_SIMULATOR_ENABLED: ${FASHION_SHIPMENT_SIMULATOR_ENABLED:-false}
+      FASHION_SHIPMENT_SIMULATOR_STEP_SECONDS: ${FASHION_SHIPMENT_SIMULATOR_STEP_SECONDS:-20}
+      FASHION_SHIPMENT_SIMULATOR_FAILURE_RATE: ${FASHION_SHIPMENT_SIMULATOR_FAILURE_RATE:-0.0}
+      FASHION_SHIPMENT_MAX_DELIVERY_ATTEMPTS: ${FASHION_SHIPMENT_MAX_DELIVERY_ATTEMPTS:-3}
+    depends_on:
+      mysql: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  # Chỉ chạy khi bật profile: docker compose --profile flash-sale up -d
+  flash-sale-service:
+    <<: *spring
+    profiles: [flash-sale]
+    build:
+      <<: *spring-build
+      args: { SERVICE: flash-sale-service, PORT: 8085 }
+    environment:
+      <<: [*platform-env, *redis-env]
+      FLASHSALE_DB_USER: ${FLASHSALE_DB_USER:-flashsale_svc}
+      FLASHSALE_DB_PASSWORD: ${FLASHSALE_DB_APP_PASSWORD:-${FLASHSALE_DB_PASSWORD:-}}
+      SPRING_FLYWAY_USER: ${FLASHSALE_DB_MIGRATION_USER:-${FLASHSALE_DB_USER:-flashsale_svc}}
+      SPRING_FLYWAY_PASSWORD: ${FLASHSALE_DB_MIGRATION_PASSWORD:-${FLASHSALE_DB_PASSWORD:-}}
+      SERVICE_TOKEN_SECRET_FLASHSALE: ${SERVICE_TOKEN_SECRET_FLASHSALE:-}
+      SERVICE_TOKEN_SECRET_ORDER: ${SERVICE_TOKEN_SECRET_ORDER:-}
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  notification-worker:
+    <<: *spring
+    build:
+      <<: *spring-build
+      args: { SERVICE: notification-worker, PORT: 8086 }
+    environment:
+      <<: [*platform-env, *rabbitmq-env]
+    mem_limit: 384m
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  frontend:
+    <<: *common
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/frontend.Dockerfile
+      args:
+        VITE_FEATURE_FLASH_SALE: ${VITE_FEATURE_FLASH_SALE:-true}
+    ports: ["127.0.0.1:${FRONTEND_PORT:-3000}:80"]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+    mem_limit: 64m
+
 networks:
   fashion-net:
 
 volumes:
   mysql-data:
   rabbitmq-data:
+
+secrets:
+  jwt-public:
+    file: ${JWT_KEYS_DIR:-../keys}/jwt-public.pem
+  jwt-private:
+    file: ${JWT_KEYS_DIR:-../keys}/jwt-private.pem
