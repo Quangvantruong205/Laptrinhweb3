@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Database-level tests for migrations V1 -> V2 -> V3 and the order lifecycle rules.
-Runs against a LOCAL, DISPOSABLE MySQL 8 (it drops and recreates the five service databases!).
-See tests/db/README.md."""
+"""Kiểm thử ở mức database cho migration V1 -> V2 -> V3 và các quy tắc vòng đời đơn hàng.
+Chỉ chạy trên MySQL 8 ở máy local, loại dùng xong bỏ (script xoá và tạo lại năm database của các service!).
+Xem tests/db/README.md."""
 import pymysql, subprocess, threading, uuid, sys, os, glob, datetime
 from collections import Counter
 
@@ -64,7 +64,7 @@ def new_order(status, pay, method, **kw):
     c = order_cols(status, pay, method, **kw); insert("order_db", "orders", **c); return c["id"]
 
 
-# ============================================================ setup
+# ============================================================ chuẩn bị
 print("== setup: init script + V1 for all services")
 sh("for d in auth_db product_db inventory_db order_db flashsale_db; do mysql -uroot -e \"drop database if exists $d\"; done")
 rc, out = sh("MYSQL_ROOT_PASSWORD= AUTH_DB_PASSWORD=a PRODUCT_DB_PASSWORD=p INVENTORY_DB_PASSWORD=i ORDER_DB_PASSWORD=o FLASHSALE_DB_PASSWORD=f bash %s/infrastructure/mysql/init/01-create-databases.sh" % ROOT)
@@ -76,9 +76,9 @@ for svc, db in MIG.items():
     rc, out = sh(f"mysql -uroot -D {db} < {f}")
     check(f"V1 {db}", rc == 0, out)
 
-# ============================================================ A. legacy data through V2
+# ============================================================ A. dữ liệu cũ qua V2
 print("\n== A. rows created under V1 survive V2 with the intended mapping")
-LEGACY = [  # tag, old status, old payment, method, expected order_status, expected payment_status
+LEGACY = [  # nhãn, trạng thái cũ, thanh toán cũ, phương thức, order_status mong đợi, payment_status mong đợi
     ("L01", "CREATING", "UNPAID", "COD", "CREATING", "AWAITING_COLLECTION"),
     ("L02", "CREATING", "UNPAID", "MOCK_ONLINE", "CREATING", "AWAITING_PAYMENT"),
     ("L03", "PENDING_PAYMENT", "UNPAID", "MOCK_ONLINE", "PENDING_PAYMENT", "AWAITING_PAYMENT"),
@@ -113,7 +113,7 @@ legacy_attempts = {"L07": "SUCCEEDED", "L03": "INITIATED", "L19": "FAILED", "L18
 for tag, st in legacy_attempts.items():
     run("order_db", """INSERT INTO payment_attempts(id,order_id,method,payment_reference,amount,status,idempotency_key,created_at,updated_at)
         VALUES(%s,%s,'MOCK_ONLINE',%s,100000,%s,%s,%s,%s)""", (uid(), ids[tag], "REF-" + tag, st, "k-" + tag, OLD_TS, OLD_TS))
-# inventory legacy reservation (V1 shape)
+# Giữ chỗ kiểu cũ của inventory (cấu trúc V1)
 run("inventory_db", "INSERT INTO inventory_locations(id,code,name,location_type,is_online_default) VALUES('LOC1','ONLINE','Online','ONLINE_WAREHOUSE',1)")
 run("inventory_db", "INSERT INTO inventory_stock(variant_id,location_id,on_hand_qty,regular_available_qty) VALUES('V1','LOC1',10,10)")
 run("inventory_db", "INSERT INTO reservations(id,order_id,user_id,variant_id,location_id,reservation_type,quantity,status,expires_at,confirmed_at) VALUES('R-OLD','o-old','u1','V1','LOC1','NORMAL',1,'CONFIRMED',NOW(6),NOW(6))")
@@ -138,7 +138,7 @@ check("legacy payment_attempts: completed_at set for finished attempts only",
 check("legacy reservation untouched by inventory V2", run("inventory_db", "SELECT status FROM reservations WHERE id='R-OLD'")[0][0] == "CONFIRMED")
 check("index follows column rename", run("order_db", "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema='order_db' AND table_name='orders' AND index_name='idx_orders_status_created' AND column_name='order_status'")[0][0] == 1)
 
-# ------------------------------------------------------------ A2. V2 -> V3 with rows written before V3
+# ------------------------------------------------------------ A2. V2 -> V3 với dữ liệu ghi trước V3
 print("\n== A2. rows written under V2 survive V3 (list_price backfill, movement reference and actor backfill)")
 run("order_db", """INSERT INTO order_items(id,order_id,product_id,variant_id,product_name_snapshot,sku_snapshot,unit_price,quantity,discount_amount,line_total)
     VALUES('OI-OLD',%s,'p1','v1','Tank','SKU1',90000,2,0,180000)""", (ids["L07"],))
@@ -158,7 +158,7 @@ check("pre-V3 STOCK_ADJUSTMENT is marked with an explicit unknown admin and reas
       mrows[0][2] == "ADMIN" and mrows[0][3] == "UNKNOWN_BEFORE_V3" and bool(mrows[0][4]), str(mrows[0]))
 check("pre-V3 non-adjustment movement keeps actor SYSTEM", mrows[1][2] == "SYSTEM" and mrows[1][3] is None, str(mrows[1]))
 
-# ============================================================ B. constraints
+# ============================================================ B. ràng buộc
 print("\n== B. order_status x payment_status matrix and field rules")
 now = "2026-12-01 10:00:00.000000"
 oid_cod = new_order("CONFIRMED", "AWAITING_COLLECTION", "COD", confirmed_at=now)
@@ -273,7 +273,7 @@ q, a = ins_res(res(status="RESTOCKED")); err("RESTOCKED without restocked_at rej
 q, a = ins_res(res(restocked_at=now)); err("restocked_at on a non-RESTOCKED reservation rejected", "inventory_db", q, a)
 q, a = ins_res(res(status="CANCELLED")); err("unknown reservation status rejected", "inventory_db", q, a)
 
-# ============================================================ C. cancel vs pack race
+# ============================================================ C. huỷ và đóng gói tranh nhau
 print("\n== C. cancel vs pack race (compare-and-set), 200 trials")
 N = 200
 trials = []
@@ -318,7 +318,7 @@ incons = run("order_db", f"""SELECT COUNT(*) FROM orders o JOIN shipments s ON s
    AND NOT ((s.shipment_status='CANCELLED' AND o.order_status='CANCELLED' AND o.payment_status='VOIDED') OR (s.shipment_status='PACKED' AND o.order_status='CONFIRMED' AND o.payment_status='AWAITING_COLLECTION'))""")[0][0]
 check("final states are consistent (cancelled+voided, or packed+confirmed)", incons == 0, str(incons))
 
-# ============================================================ D. restock transaction
+# ============================================================ D. transaction hoàn kho
 print("\n== D. restock transaction (normal + flash) keeps every inventory invariant")
 for t in ["inventory_movements", "reservations", "flash_sale_user_limits", "flash_sale_allocations", "inventory_stock"]:
     run("inventory_db", f"DELETE FROM {t}")
@@ -350,7 +350,7 @@ def reserve(order, user, qty, flash=False):
     c.commit(); c.close(); return rid
 
 def lock_in_order(cur, alloc, user):
-    """global lock order: allocation -> user limit -> stock (then the reservation row)"""
+    """Thứ tự khoá chung: allocation -> giới hạn mỗi user -> tồn kho (sau cùng là dòng giữ chỗ)"""
     if alloc:
         cur.execute("SELECT id FROM flash_sale_allocations WHERE id=%s FOR UPDATE", (alloc,))
         cur.execute("SELECT 1 FROM flash_sale_user_limits WHERE campaign_item_id='item' AND user_id=%s FOR UPDATE", (user,))
@@ -371,7 +371,7 @@ def confirm(order):
     c.commit(); c.close(); return "confirmed"
 
 def restock_or_release(order):
-    """order.cancelled consumer: HELD -> RELEASED, CONFIRMED -> RESTOCKED, anything else -> no-op"""
+    """Consumer của order.cancelled: HELD -> RELEASED, CONFIRMED -> RESTOCKED, trạng thái khác thì bỏ qua"""
     c = conn("inventory_db", False); cur = c.cursor()
     cur.execute("SELECT id,allocation_id,user_id,quantity FROM reservations WHERE order_id=%s AND variant_id='V'", (order,)); row = cur.fetchone()
     if not row: c.rollback(); c.close(); return "no-reservation"
@@ -379,7 +379,7 @@ def restock_or_release(order):
     lock_in_order(cur, alloc, user)
     cur.execute("SELECT status FROM reservations WHERE id=%s FOR UPDATE", (rid,)); st = cur.fetchone()[0]
     if st == "HELD":
-        if alloc:   # allocation is ACTIVE in this test
+        if alloc:   # trong test này allocation đang ACTIVE
             cur.execute("UPDATE flash_sale_allocations SET reserved_qty=reserved_qty-%s, available_qty=available_qty+%s WHERE id=%s", (q, q, alloc))
             cur.execute("UPDATE flash_sale_user_limits SET reserved_qty=reserved_qty-%s WHERE campaign_item_id='item' AND user_id=%s", (q, user))
             cur.execute("UPDATE inventory_stock SET reserved_qty=reserved_qty-%s, flash_available_qty=flash_available_qty+%s WHERE variant_id='V' AND location_id='LOC1'", (q, q))
@@ -390,7 +390,7 @@ def restock_or_release(order):
         cur.execute("UPDATE reservations SET status='RELEASED', released_at=NOW(6), release_reason='ORDER_CANCELLED' WHERE id=%s", (rid,))
         movement(cur, rid, "RELEASE", q, *d); res_ = "released"
     elif st == "CONFIRMED":
-        if alloc:   # sold units go back to REGULAR stock, never to the flash bucket
+        if alloc:   # hàng đã bán trả về kho REGULAR, không bao giờ về phần flash sale
             cur.execute("UPDATE flash_sale_allocations SET sold_qty=sold_qty-%s, released_qty=released_qty+%s WHERE id=%s", (q, q, alloc))
             cur.execute("UPDATE flash_sale_user_limits SET purchased_qty=purchased_qty-%s WHERE campaign_item_id='item' AND user_id=%s", (q, user))
         cur.execute("UPDATE inventory_stock SET on_hand_qty=on_hand_qty+%s, regular_available_qty=regular_available_qty+%s WHERE variant_id='V' AND location_id='LOC1'", (q, q))
@@ -423,7 +423,7 @@ cu.execute("SELECT purchased_qty,reserved_qty FROM flash_sale_user_limits WHERE 
 check("purchase limit restored after cancellation", cu.fetchone() == (0, 0))
 check("R1-R4 reconciliation returns 0 rows after restocks", recon() == 0)
 
-# concurrent duplicate cancel events for one confirmed order
+# Nhiều sự kiện huỷ trùng nhau cùng lúc cho một đơn đã xác nhận
 reserve("n3", "u2", 3); confirm("n3"); before = stock(cu)
 outs = []
 def cancel_evt(): outs.append(restock_or_release("n3"))
@@ -431,20 +431,20 @@ ts = [threading.Thread(target=cancel_evt) for _ in range(10)]; [t.start() for t 
 cu.execute("SELECT COUNT(*) FROM inventory_movements WHERE movement_type='RESTOCK' AND reference_id=(SELECT id FROM reservations WHERE order_id='n3')")
 check("10 concurrent duplicate order.cancelled events restock exactly once", Counter(o.split(':')[0] for o in outs)["restocked"] == 1 and cu.fetchone()[0] == 1 and stock(cu) == (before[0] + 3, before[1] + 3, before[2], 0), f"{Counter(outs)} {stock(cu)} {before}")
 check("R1-R4 still clean after concurrent duplicates", recon() == 0)
-# cancel racing with confirm for the same HELD reservation: whichever wins, invariants hold
+# Huỷ và xác nhận tranh nhau trên cùng một giữ chỗ HELD: bên nào thắng thì các bất biến vẫn đúng
 bad = 0
 for i in range(30):
     o = f"race{i}"; reserve(o, f"ur{i}", 1)
     r = []
     ta = threading.Thread(target=lambda: r.append(confirm(o))); tb = threading.Thread(target=lambda: r.append(restock_or_release(o)))
     ta.start(); tb.start(); ta.join(); tb.join()
-    restock_or_release(o)   # consumer redelivery: converges to a final state either way
+    restock_or_release(o)   # consumer nhận lại sự kiện: kiểu gì cũng về cùng một trạng thái cuối
     cu.execute("SELECT status FROM reservations WHERE order_id=%s", (o,)); s_ = cu.fetchone()[0]
     if s_ not in ("RELEASED", "RESTOCKED"): bad += 1
 check("confirm racing with cancel converges to RELEASED or RESTOCKED (30 trials)", bad == 0 and recon() == 0, f"bad={bad}")
 cu.execute("SELECT on_hand_qty=regular_available_qty+flash_available_qty+reserved_qty FROM inventory_stock"); check("stock equation holds", cu.fetchone()[0] == 1)
 
-# ============================================================ E. reconciliation O1-O5
+# ============================================================ E. đối soát O1-O5
 print("\n== E. order-domain reconciliation queries O1-O5")
 def orows(f): rc, out = sh(f"mysql -uroot -N < {ROOT}/tests/reconciliation/{f}.sql"); return len([l for l in out.split("\n") if l.strip()]), out
 run("order_db", "DELETE FROM order_status_history"); 
@@ -470,8 +470,8 @@ rq = uid(); insert("order_db", "return_requests", id=rq, order_id=oh, user_id="u
 insert("order_db", "refunds", id=uid(), order_id=oh, payment_attempt_id=ah, return_request_id=rq, reason="RETURN", amount=100000, refund_status="PENDING", refund_reference="RFH1", idempotency_key="k2")
 for f in ["O1", "O2", "O3", "O4", "O5"]:
     n, out = orows(f); check(f"{f} returns 0 rows on consistent data (8 orders across all lifecycle states)", n == 0, out)
-# negative controls
-n1 = new_order("CONFIRMED", "AWAITING_COLLECTION", "COD", confirmed_at=now); mk_att(n1, "COD", "INITIATED")                         # no shipment
+# Đối chứng: cố tình tạo dữ liệu sai để chắc mỗi truy vấn bắt được
+n1 = new_order("CONFIRMED", "AWAITING_COLLECTION", "COD", confirmed_at=now); mk_att(n1, "COD", "INITIATED")                         # không có shipment
 check("O1 detects a CONFIRMED order without shipment", orows("O1")[0] == 1)
 n2 = new_order("COMPLETED", "PAID", "COD", confirmed_at=now, completed_at=now); mk_ship(n2, "PACKED", packed_at=now); mk_att(n2, "COD", "SUCCEEDED")
 check("O2 detects COMPLETED order whose shipment is not DELIVERED", orows("O2")[0] == 1)
@@ -486,7 +486,7 @@ run("order_db", "UPDATE payment_attempts SET status='SUCCEEDED' WHERE id=%s", (a
 insert("order_db", "refunds", id=uid(), order_id=oc, payment_attempt_id=a_over, reason="ORDER_CANCELLED", amount=150000, refund_status="PENDING", refund_reference="RFOVER", idempotency_key="k3")
 check("O5 detects refund larger than the amount paid", orows("O5")[0] >= 2)
 
-# ============================================================ F. V3 (ERD adoptions)
+# ============================================================ F. V3 (phần lấy từ ERD)
 print("\n== F. V3: low-stock threshold, movement actor and reason, adjustment idempotency, order item list price")
 LOW_DEFAULT = 5
 for vid, reg, thr in [("S0", 0, None), ("S3", 3, None), ("S5", 5, None), ("S10", 10, None), ("S3T2", 3, 2)]:
@@ -521,7 +521,7 @@ ok("RESERVE_NORMAL without actor fields is accepted", "inventory_db", q, a)
 check("... and defaults to actor SYSTEM", run("inventory_db", "SELECT actor_type FROM inventory_movements WHERE id=%s", (a[0],))[0][0] == "SYSTEM")
 
 def adjust(variant, delta, adj_id, admin="admin-1", note="Kiểm kê"):
-    """Documented transaction (DATABASE_DESIGN 5.9): lock stock row, replay check, conditional update, movement."""
+    """Transaction theo DATABASE_DESIGN 5.9: khoá dòng tồn kho, kiểm tra request lặp lại, cập nhật có điều kiện, ghi movement."""
     c = conn("inventory_db", False); cur = c.cursor()
     try:
         cur.execute("SELECT 1 FROM inventory_stock WHERE variant_id=%s AND location_id='LOC1' FOR UPDATE", (variant,))
@@ -564,7 +564,7 @@ ok("flash sale line: list_price above unit_price accepted", "order_db", IT.forma
 promo = run("order_db", "SELECT SUM((list_price - unit_price) * quantity) FROM order_items WHERE order_id=%s", (o_lp,))[0][0]
 check("promotional discount is derivable from the snapshot: (129000-79000)*2 = 100000", promo == 100000, str(promo))
 
-# ============================================================ summary
+# ============================================================ tổng kết
 print("\n== summary")
 passed = sum(1 for _, c in results if c); failed = [n for n, c in results if not c]
 print(f"{passed}/{len(results)} checks passed")

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Compare the reference ERD (SVG) with the schema currently loaded in a LOCAL MySQL.
+"""So sánh ERD tham khảo (file SVG) với schema đang có trong MySQL ở máy local.
 
-The ERD is reference material only (one shared database). The project keeps one database per service,
-so this script maps ERD tables to service tables and reports, per mapped table, the ERD columns that have
-no equivalent. Load all Flyway migrations (V1..Vn) of the five services before running it.
+ERD chỉ để tham khảo (dùng chung một database). Dự án tách mỗi service một database,
+nên script ghép bảng trong ERD với bảng của từng service rồi liệt kê, với mỗi bảng đã ghép,
+các cột trong ERD chưa có cột tương ứng. Chạy đủ migration Flyway (V1..Vn) của năm service trước.
 
-Usage:  python3 scripts/erd_compare.py [path/to/erd.svg]
-Result: docs/business/DOI_CHIEU_ERD.md explains every finding and the decision taken.
+Cách chạy:  python3 scripts/erd_compare.py [đường/dẫn/tới/erd.svg]
+Kết quả: docs/business/DOI_CHIEU_ERD.md giải thích từng chênh lệch và quyết định đã chọn.
 """
 import re, subprocess, sys, xml.etree.ElementTree as ET
 from pathlib import Path
@@ -15,7 +15,7 @@ from pathlib import Path
 SVG = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).resolve().parents[1] / "docs/diagrams/reference/ecommerce_database_erd.svg")
 DBS = ("auth_db", "product_db", "inventory_db", "order_db", "flashsale_db")
 
-# ERD table -> project table (owner database in the comment)
+# Bảng trong ERD -> bảng của dự án (comment cuối dòng ghi database chứa bảng)
 MAP = {"users": "users", "roles": "roles", "user_roles": "user_roles",                       # auth_db
        "addresses": "customer_addresses", "carts": "carts", "cart_items": "cart_items",      # order_db
        "wishlists": "wishlists", "wishlist_items": "wishlist_items", "orders": "orders",
@@ -24,7 +24,7 @@ MAP = {"users": "users", "roles": "roles", "user_roles": "user_roles",          
        "categories": "categories", "products": "products", "product_images": "product_images",  # product_db
        "product_variants": "product_variants",
        "inventories": "inventory_stock", "inventory_transactions": "inventory_movements"}       # inventory_db
-# ERD column -> project column, where the meaning is the same but the name differs
+# Cột trong ERD -> cột của dự án khi cùng ý nghĩa nhưng khác tên
 SYN = {"orders": {"order_code": "order_number", "total_amount": "grand_total", "discount_amount": "discount_total",
                   "shipping_address": "recipient_address_line", "note": "delivery_note", "status": "order_status"},
        "order_items": {"product_name": "product_name_snapshot", "sku": "sku_snapshot", "variant_name": "size_snapshot",
