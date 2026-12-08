@@ -1,8 +1,10 @@
 package com.fashionshop.product.image.application;
 
+import com.fashionshop.product.common.CatalogCache;
 import com.fashionshop.product.common.Validation;
 import com.fashionshop.product.image.domain.ProductImage;
 import com.fashionshop.product.image.infrastructure.ImageRepository;
+import com.fashionshop.product.product.domain.Product;
 import com.fashionshop.product.product.infrastructure.ProductRepository;
 import com.fashionshop.product.variant.domain.ProductVariant;
 import com.fashionshop.product.variant.infrastructure.VariantRepository;
@@ -17,12 +19,19 @@ public class ImageAdminService {
     private final ProductRepository products;
     private final VariantRepository variants;
     private final ImageRepository images;
+    private final CatalogCache cache;
     private final Clock clock;
 
-    ImageAdminService(ProductRepository products, VariantRepository variants, ImageRepository images, Clock clock) {
+    ImageAdminService(
+            ProductRepository products,
+            VariantRepository variants,
+            ImageRepository images,
+            CatalogCache cache,
+            Clock clock) {
         this.products = products;
         this.variants = variants;
         this.images = images;
+        this.cache = cache;
         this.clock = clock;
     }
 
@@ -32,7 +41,8 @@ public class ImageAdminService {
      */
     @Transactional
     public AddedImage add(UUID productId, NewImage command) {
-        products.require(productId).requireEditable();
+        Product product = products.require(productId);
+        product.requireEditable();
         ProductVariant variant = null;
         if (command.color() != null && !command.color().isBlank()) {
             variant = variants.findFirstByProductIdAndColorNameOrderBySortOrderAscCreatedAtAsc(
@@ -47,14 +57,17 @@ public class ImageAdminService {
                 command.altText(),
                 sortOrder,
                 clock.instant()));
+        cache.evictProduct(product.getSlug());
         return new AddedImage(image, variant == null ? null : variant.getColorName());
     }
 
     @Transactional
     public void remove(UUID imageId) {
         ProductImage image = images.findById(imageId).orElseThrow(() -> Validation.notFound("Không tìm thấy ảnh"));
-        products.require(image.getProductId()).requireEditable();
+        Product product = products.require(image.getProductId());
+        product.requireEditable();
         images.delete(image);
+        cache.evictProduct(product.getSlug());
     }
 
     public record NewImage(String url, String altText, String color, Integer sortOrder) {}

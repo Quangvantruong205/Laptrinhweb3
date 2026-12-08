@@ -48,11 +48,11 @@ Payload:
 
 | Phương thức | Đường dẫn | Ai gọi | Mô tả | Trạng thái |
 |---|---|---|---|---|
-| GET | `/api/v1/categories` | Khách | Cây danh mục đang hiển thị (2 cấp, theo `sortOrder`; cache Redis ở PRD-07) | ✅ |
+| GET | `/api/v1/categories` | Khách | Cây danh mục đang hiển thị (2 cấp, theo `sortOrder`); cache Redis 1 giờ, xoá khi admin sửa danh mục | ✅ |
 | GET | `/api/v1/collections?type=` | Khách | Bộ sưu tập đang hiển thị, lọc theo loại | ➕ |
 | GET | `/api/v1/collections/{slug}?page=&size=` | Khách | Thông tin bộ sưu tập và sản phẩm theo thứ tự admin xếp | ✅ |
 | GET | `/api/v1/products?keyword=&category=&colors=&sizes=&minPrice=&maxPrice=&onSale=&sort=&page=&size=` | Khách | Tìm kiếm không dấu, lọc, sắp xếp, phân trang | ✅ |
-| GET | `/api/v1/products/{slug}` | Khách | Chi tiết: đường dẫn danh mục, ảnh, màu, size, biến thể, thuộc tính (cache Redis ở PRD-07) | ✅ |
+| GET | `/api/v1/products/{slug}` | Khách | Chi tiết: đường dẫn danh mục, ảnh, màu, size, biến thể, thuộc tính; cache Redis 10 phút (không tìm thấy: 60 giây), xoá khi admin sửa | ✅ |
 | GET | `/api/v1/products/{productId}/related` | Khách | Sản phẩm liên quan (PRD-08); trong lúc chờ, frontend lấy sản phẩm cùng danh mục con rồi danh mục gốc qua `GET /products` | ⏳ |
 | GET | `/api/v1/admin/products?keyword=&status=&categoryId=&page=&size=` | ADMIN | Danh sách quản trị, mọi trạng thái | ➕ |
 | GET | `/api/v1/admin/products/{productId}` | ADMIN | Chi tiết quản trị, gồm cả biến thể ngừng bán | ➕ |

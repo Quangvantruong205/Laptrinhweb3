@@ -3,6 +3,7 @@ package com.fashionshop.product.category.application;
 import com.fashionshop.product.category.domain.Category;
 import com.fashionshop.product.category.domain.CategoryStatus;
 import com.fashionshop.product.category.infrastructure.CategoryRepository;
+import com.fashionshop.product.common.CatalogCache;
 import com.fashionshop.product.common.Slugs;
 import com.fashionshop.product.common.Validation;
 import java.time.Clock;
@@ -15,6 +16,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,14 +27,20 @@ public class CategoryService {
             Comparator.comparingInt(Category::getSortOrder).thenComparing(Category::getName);
 
     private final CategoryRepository categories;
+    private final CatalogCache cache;
     private final Clock clock;
 
-    CategoryService(CategoryRepository categories, Clock clock) {
+    CategoryService(CategoryRepository categories, CatalogCache cache, Clock clock) {
         this.categories = categories;
+        this.cache = cache;
         this.clock = clock;
     }
 
-    /** Shop chỉ thấy danh mục đang bật và nằm dưới danh mục cha đang bật. */
+    /** Shop chỉ thấy danh mục đang bật và nằm dưới danh mục cha đang bật; chỉ cây của shop được cache. */
+    @Cacheable(
+            cacheNames = CatalogCache.CATEGORY,
+            key = "'" + CatalogCache.CATEGORY_TREE + "'",
+            condition = "!#includeInactive")
     @Transactional(readOnly = true)
     public List<CategoryNode> tree(boolean includeInactive) {
         List<Category> visible = categories.findAll().stream()
@@ -65,8 +73,10 @@ public class CategoryService {
     public Category create(CategoryCommand command) {
         validateParent(null, command.parentId());
         String slug = command.slug() != null ? command.slug() : generatedSlug(command.name());
-        return categories.saveAndFlush(Category.create(
+        Category created = categories.saveAndFlush(Category.create(
                 command.parentId(), command.name(), slug, command.description(), command.sortOrder(), clock.instant()));
+        cache.evictCategoryTree();
+        return created;
     }
 
     @Transactional
@@ -82,7 +92,11 @@ public class CategoryService {
                 command.sortOrder(),
                 status,
                 clock.instant());
-        return categories.saveAndFlush(category);
+        Category saved = categories.saveAndFlush(category);
+        cache.evictCategoryTree();
+        // Chi tiết sản phẩm chứa đường dẫn danh mục (tên, slug, danh mục cha)
+        cache.evictAllProducts();
+        return saved;
     }
 
     /** Menu chỉ có hai cấp: danh mục con phải nằm dưới danh mục gốc, danh mục đã có con thì phải là gốc. */

@@ -5,12 +5,14 @@ import com.fashionshop.product.collection.domain.CollectionType;
 import com.fashionshop.product.collection.domain.ProductCollection;
 import com.fashionshop.product.collection.infrastructure.CollectionMembership;
 import com.fashionshop.product.collection.infrastructure.CollectionRepository;
+import com.fashionshop.product.common.CatalogCache;
 import com.fashionshop.product.common.Slugs;
 import com.fashionshop.product.common.Validation;
 import com.fashionshop.product.product.domain.Product;
 import com.fashionshop.product.product.infrastructure.ProductRepository;
 import com.fashionshop.product.search.application.ProductSearchService;
 import java.time.Clock;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +36,7 @@ public class CollectionService {
     private final CollectionMembership memberships;
     private final ProductRepository products;
     private final ProductSearchService search;
+    private final CatalogCache cache;
     private final Clock clock;
 
     CollectionService(
@@ -41,11 +44,13 @@ public class CollectionService {
             CollectionMembership memberships,
             ProductRepository products,
             ProductSearchService search,
+            CatalogCache cache,
             Clock clock) {
         this.collections = collections;
         this.memberships = memberships;
         this.products = products;
         this.search = search;
+        this.cache = cache;
         this.clock = clock;
     }
 
@@ -94,8 +99,10 @@ public class CollectionService {
     @Transactional
     public AdminCollectionView update(UUID collectionId, CollectionDetails details, String slug) {
         ProductCollection collection = require(collectionId);
+        CollectionType previousType = collection.getType();
         collection.update(details, Objects.requireNonNullElse(slug, collection.getSlug()));
         collections.saveAndFlush(collection);
+        evictBestSellerFlags(previousType, collection.getType());
         return AdminCollectionView.of(collection, memberships.productIds(collectionId));
     }
 
@@ -113,7 +120,15 @@ public class CollectionService {
             throw Validation.invalid("productIds", "Không tìm thấy sản phẩm " + missing);
         });
         memberships.replace(collectionId, productIds);
+        evictBestSellerFlags(collection.getType());
         return AdminCollectionView.of(collection, productIds);
+    }
+
+    /** Cờ "bán chạy" trong chi tiết sản phẩm lấy từ bộ sưu tập BEST_SELLER. */
+    private void evictBestSellerFlags(CollectionType... types) {
+        if (Arrays.asList(types).contains(CollectionType.BEST_SELLER)) {
+            cache.evictAllProducts();
+        }
     }
 
     private ProductCollection require(UUID collectionId) {

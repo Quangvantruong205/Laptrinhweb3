@@ -4,6 +4,7 @@ import com.fashionshop.platform.web.PageResponse;
 import com.fashionshop.product.attribute.domain.ProductAttribute;
 import com.fashionshop.product.attribute.infrastructure.AttributeRepository;
 import com.fashionshop.product.category.infrastructure.CategoryRepository;
+import com.fashionshop.product.common.CatalogCache;
 import com.fashionshop.product.common.Slugs;
 import com.fashionshop.product.common.Validation;
 import com.fashionshop.product.image.domain.ProductImage;
@@ -46,6 +47,7 @@ public class ProductAdminService {
     private final VariantRepository variants;
     private final ImageRepository images;
     private final AttributeRepository attributes;
+    private final CatalogCache cache;
     private final Clock clock;
 
     ProductAdminService(
@@ -54,12 +56,14 @@ public class ProductAdminService {
             VariantRepository variants,
             ImageRepository images,
             AttributeRepository attributes,
+            CatalogCache cache,
             Clock clock) {
         this.products = products;
         this.categories = categories;
         this.variants = variants;
         this.images = images;
         this.attributes = attributes;
+        this.cache = cache;
         this.clock = clock;
     }
 
@@ -113,6 +117,7 @@ public class ProductAdminService {
     @Transactional
     public AdminProductView update(UUID productId, ProductCommand command, ProductStatus status) {
         Product product = products.require(productId);
+        String previousSlug = product.getSlug();
         requireCategory(command.categoryId());
         Instant now = clock.instant();
         product.edit(
@@ -126,6 +131,7 @@ public class ProductAdminService {
         }
         products.saveAndFlush(product);
         replaceAttributes(productId, command.attributes());
+        cache.evictProduct(previousSlug, product.getSlug());
         return view(product);
     }
 

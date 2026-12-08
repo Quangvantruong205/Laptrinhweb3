@@ -1,6 +1,7 @@
 package com.fashionshop.product.product.api;
 
 import com.fashionshop.platform.web.PageResponse;
+import com.fashionshop.product.common.Validation;
 import com.fashionshop.product.product.application.ProductCatalog;
 import com.fashionshop.product.product.application.ProductDetail;
 import com.fashionshop.product.product.application.ProductSummary;
@@ -54,6 +55,6 @@ class ProductController {
 
     @GetMapping("/{slug}")
     ProductDetail detail(@PathVariable String slug) {
-        return catalog.detail(slug);
+        return catalog.detail(slug).orElseThrow(() -> Validation.notFound("Không tìm thấy sản phẩm"));
     }
 }

@@ -1,6 +1,8 @@
 package com.fashionshop.product.variant.application;
 
+import com.fashionshop.product.common.CatalogCache;
 import com.fashionshop.product.common.Validation;
+import com.fashionshop.product.product.domain.Product;
 import com.fashionshop.product.product.infrastructure.ProductRepository;
 import com.fashionshop.product.variant.domain.ProductVariant;
 import com.fashionshop.product.variant.domain.VariantStatus;
@@ -18,18 +20,21 @@ public class VariantAdminService {
 
     private final ProductRepository products;
     private final VariantRepository variants;
+    private final CatalogCache cache;
     private final Clock clock;
 
-    VariantAdminService(ProductRepository products, VariantRepository variants, Clock clock) {
+    VariantAdminService(ProductRepository products, VariantRepository variants, CatalogCache cache, Clock clock) {
         this.products = products;
         this.variants = variants;
+        this.cache = cache;
         this.clock = clock;
     }
 
     /** Màu đã có giữ cách viết và mã màu ban đầu, nên "trắng" gộp vào "Trắng" thay vì thành màu trắng thứ hai. */
     @Transactional
     public ProductVariant add(UUID productId, NewVariant command) {
-        products.require(productId).requireEditable();
+        Product product = products.require(productId);
+        product.requireEditable();
         requireValidPrices(command.price(), command.compareAtPrice());
         String color = blankTo(command.color(), ProductVariant.DEFAULT_COLOR);
         Optional<ProductVariant> sameColor =
@@ -45,14 +50,17 @@ public class VariantAdminService {
                 command.compareAtPrice(),
                 Objects.requireNonNullElse(command.sortOrder(), 0),
                 clock.instant());
-        return variants.saveAndFlush(variant);
+        ProductVariant saved = variants.saveAndFlush(variant);
+        cache.evictProduct(product.getSlug());
+        return saved;
     }
 
     @Transactional
     public ProductVariant update(UUID variantId, VariantChange change) {
         ProductVariant variant =
                 variants.findById(variantId).orElseThrow(() -> Validation.notFound("Không tìm thấy biến thể"));
-        products.require(variant.getProductId()).requireEditable();
+        Product product = products.require(variant.getProductId());
+        product.requireEditable();
         requireValidPrices(change.price(), change.compareAtPrice());
         variant.update(
                 change.price(),
@@ -61,7 +69,9 @@ public class VariantAdminService {
                 Objects.requireNonNullElse(change.sortOrder(), variant.getSortOrder()),
                 change.status(),
                 clock.instant());
-        return variants.saveAndFlush(variant);
+        ProductVariant saved = variants.saveAndFlush(variant);
+        cache.evictProduct(product.getSlug());
+        return saved;
     }
 
     private static void requireValidPrices(long price, Long compareAtPrice) {

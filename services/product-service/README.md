@@ -25,15 +25,31 @@ Chi tiết tham số và payload: `docs/api/API_CATALOG.md` §3.
 - Trạng thái sản phẩm: `DRAFT` → `ACTIVE` | `ARCHIVED`; `ACTIVE` ⇄ `INACTIVE`; `ACTIVE` | `INACTIVE` → `ARCHIVED`. Biến thể không xoá (order và inventory giữ tham chiếu), chỉ chuyển `INACTIVE` hoặc `OUT_OF_CATALOG`.
 - Ảnh gắn biến thể là ảnh của màu đó; ảnh đại diện là ảnh đầu tiên không gắn biến thể.
 
+## Cache Redis (PRD-07)
+
+| Dữ liệu | Khoá | TTL |
+|---|---|---|
+| Chi tiết sản phẩm | `product:detail:{slug}` | 10 phút, cộng ngẫu nhiên 0–10% |
+| Cây danh mục của shop (chỉ danh mục đang hiện) | `category:tree` | 1 giờ, cộng ngẫu nhiên 0–10% |
+| Slug không có hoặc chưa mở bán | `product:detail:{slug}` (giá trị rỗng) | 60 giây |
+
+- Xoá cache **sau khi transaction commit**: sửa sản phẩm (xoá cả slug cũ và slug mới), biến thể, ảnh hoặc trạng thái → xoá chi tiết sản phẩm đó; thêm danh mục → xoá cây; sửa danh mục → xoá cây và toàn bộ chi tiết (chi tiết chứa đường dẫn danh mục); đổi bộ sưu tập `BEST_SELLER` → xoá toàn bộ chi tiết (cờ "bán chạy"). Xoá toàn bộ dùng `SCAN`, không dùng `KEYS`.
+- Redis lỗi hoặc chậm quá 500 ms: ghi log rồi đọc DB, khách không nhận lỗi; health của service không tính Redis.
+- Không dùng `@Cacheable(sync = true)`: Spring Data Redis tính TTL trước khi nạp giá trị nên không đặt được TTL 60 giây cho kết quả "không tìm thấy".
+- Sửa DB trực tiếp (nạp lại seed, SQL tay) thì cache cũ còn tới hết TTL. Xoá ngay:
+
+  ```bash
+  docker compose exec redis sh -c "redis-cli --scan --pattern 'product:detail:*' | xargs -r redis-cli del; redis-cli del category:tree"
+  ```
+
 ## Chưa làm
 
-- Cache Redis `product:detail:{slug}` (10 phút), `category:tree` (1 giờ), xoá khi admin sửa: PRD-07 (tuần 4).
 - `GET /api/v1/products/{id}/related`: PRD-08 (nên có). Frontend tạm lấy sản phẩm cùng danh mục qua `GET /products`.
 
 ## Chạy và test
 
 ```bash
-./mvnw -pl services/product-service -am verify   # unit + integration (Testcontainers MySQL)
+./mvnw -pl services/product-service -am verify   # unit + integration (Testcontainers MySQL, Redis)
 ```
 
 Dữ liệu demo: `infrastructure/seed/README.md` (bản tham chiếu theciu.vn để đối chiếu nội bộ, bản ảnh Unsplash để công khai).

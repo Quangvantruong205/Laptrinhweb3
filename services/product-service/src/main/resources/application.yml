@@ -20,9 +20,18 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       password: ${REDIS_PASSWORD:}
+      # Redis chỉ là cache: chờ ngắn rồi đọc DB thay vì treo request
+      timeout: 500ms
+      connect-timeout: 500ms
 
 server:
   port: ${SERVER_PORT:8082}
+
+management:
+  health:
+    redis:
+      # Redis chết thì service vẫn phục vụ được từ DB nên không báo DOWN
+      enabled: false
 
 fashion:
   security:

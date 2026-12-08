@@ -4,7 +4,7 @@ import com.fashionshop.product.attribute.infrastructure.AttributeRepository;
 import com.fashionshop.product.category.application.CategoryService;
 import com.fashionshop.product.collection.domain.CollectionType;
 import com.fashionshop.product.collection.infrastructure.CollectionMembership;
-import com.fashionshop.product.common.Validation;
+import com.fashionshop.product.common.CatalogCache;
 import com.fashionshop.product.config.ProductProperties;
 import com.fashionshop.product.image.domain.ProductImage;
 import com.fashionshop.product.image.domain.ProductPictures;
@@ -23,10 +23,12 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,22 +104,28 @@ public class ProductCatalog {
         return cards;
     }
 
+    /** Slug dài hơn giới hạn thì không thể tồn tại, không lưu vào cache để tránh khoá rác. */
+    @Cacheable(
+            cacheNames = CatalogCache.PRODUCT_DETAIL,
+            key = "#slug",
+            condition = "#slug.length() <= " + Product.SLUG_MAX_LENGTH)
     @Transactional(readOnly = true)
-    public ProductDetail detail(String slug) {
-        Product product = products.findBySlug(slug)
-                .filter(Product::isActive)
-                .orElseThrow(() -> Validation.notFound("Không tìm thấy sản phẩm"));
+    public Optional<ProductDetail> detail(String slug) {
+        Product product = products.findBySlug(slug).filter(Product::isActive).orElse(null);
+        if (product == null) {
+            return Optional.empty();
+        }
         UUID id = product.getId();
         List<ProductVariant> productVariants = variants.findByProductId(id);
         VariantOptions options = new VariantOptions(productVariants);
         if (options.isEmpty()) {
-            throw Validation.notFound("Không tìm thấy sản phẩm");
+            return Optional.empty();
         }
         ProductPictures pictures = new ProductPictures(
                 images.findByProductIdInOrderBySortOrderAscCreatedAtAsc(List.of(id)), productVariants);
         List<String> colorsOnSale = options.colorNames();
 
-        return new ProductDetail(
+        return Optional.of(new ProductDetail(
                 id,
                 product.getSlug(),
                 product.getName(),
@@ -151,7 +159,7 @@ public class ProductCatalog {
                         .toList(),
                 attributes.findByProductIdOrderBySortOrderAsc(id).stream()
                         .map(attribute -> new AttributeView(attribute.getName(), attribute.getValue()))
-                        .toList());
+                        .toList()));
     }
 
     private boolean isNewArrival(Product product) {
