@@ -5,7 +5,7 @@ import { useAuth, type Address, type User } from '@/features/auth/AuthContext'
 import { NAME_MAX_LENGTH, normalizePhone, PHONE_MESSAGE, PHONE_PATTERN } from '@/features/auth/validation'
 import { listOrders, PAYMENT_LABELS, type Order } from '@/features/orders/ordersStore'
 import { errorMessage, fieldErrors } from '@/shared/api/errors'
-import { LogoutIcon, MapPinIcon, PackageIcon, UserCircleIcon } from '@/shared/components/icons'
+import { GridIcon, LogoutIcon, MapPinIcon, PackageIcon, UserCircleIcon } from '@/shared/components/icons'
 import { EmptyState } from '@/shared/components/ui/EmptyState'
 import { Field } from '@/shared/components/ui/Field'
 import { BUTTON_SOLID, CARD, INPUT } from '@/shared/components/ui/styles'
@@ -70,6 +70,12 @@ export function AccountPage() {
                 {t.label}
               </button>
             ))}
+            {user.isAdmin && (
+              <Link to="/admin" className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[#434343] hover:bg-black/4">
+                <GridIcon className="size-5" />
+                Trang quản trị
+              </Link>
+            )}
             <button type="button" onClick={signOut} className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-[#434343] hover:bg-black/4">
               <LogoutIcon className="size-5" />
               Đăng xuất

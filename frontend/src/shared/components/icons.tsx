@@ -244,3 +244,51 @@ export const SaleTagIcon = (props: IconProps) => (
     <circle cx="20" cy="20" r="2.2" fill="#fff" />
   </svg>
 )
+
+export const GridIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+  </svg>
+)
+
+export const FolderIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z" />
+  </svg>
+)
+
+export const LayersIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5Z" />
+    <path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" />
+  </svg>
+)
+
+export const UsersIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <circle cx="9" cy="8.5" r="3.5" />
+    <path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.3" />
+  </svg>
+)
+
+export const PencilIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4" />
+  </svg>
+)
+
+export const TrashIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5" />
+  </svg>
+)
+
+export const LockIcon = ({ open = false, ...props }: IconProps & { open?: boolean }) => (
+  <svg viewBox="0 0 24 24" strokeWidth={1.5} {...stroke} {...props}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2" />
+    <path d={open ? 'M8 10.5V7.5a4 4 0 0 1 7.7-1.5' : 'M8 10.5V7.5a4 4 0 0 1 8 0v3'} />
+  </svg>
+)

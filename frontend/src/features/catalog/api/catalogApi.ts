@@ -1,5 +1,6 @@
 import { api } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
+import { queryString } from '@/shared/api/queryString'
 import type {
   Category,
   Collection,
@@ -35,7 +36,7 @@ const NO_IMAGE =
   'data:image/svg+xml,' +
   encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#f0f0f0"/></svg>')
 
-const ATTRIBUTE_LABELS: Record<string, string> = {
+export const ATTRIBUTE_LABELS: Record<string, string> = {
   material: 'Chất liệu',
   fit: 'Form',
   composition: 'Thành phần',
@@ -171,19 +172,6 @@ function toCollection(c: CollectionResponse): Collection {
     cover: c.coverImageUrl ?? undefined,
     description: (c.description ?? '').split(/\n\s*\n|\n/).map((p) => p.trim()).filter(Boolean),
   }
-}
-
-type QueryValue = string | number | boolean | string[] | undefined
-
-function queryString(params: Record<string, QueryValue>): string {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === '' || value === false) continue
-    if (Array.isArray(value)) value.forEach((v) => search.append(key, v))
-    else search.set(key, String(value))
-  }
-  const query = search.toString()
-  return query ? `?${query}` : ''
 }
 
 async function orNull<T>(request: Promise<T>): Promise<T | null> {

@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router'
+import { RequireAdmin } from '@/features/admin/RequireAdmin'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { HomePage } from '@/features/static-pages/home/HomePage'
 import { NotFoundPage } from '@/features/static-pages/NotFoundPage'
@@ -41,6 +42,26 @@ export const router = createBrowserRouter([
       { path: 'faq', lazy: lazyPage(() => import('@/features/static-pages/faq/FaqPage'), (m) => m.FaqPage) },
       { path: 'policies/:slug', lazy: lazyPage(() => import('@/features/static-pages/policies/PolicyPage'), (m) => m.PolicyPage) },
       { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    path: 'admin',
+    element: <RequireAdmin />,
+    errorElement: <NotFoundPage />,
+    children: [
+      {
+        lazy: lazyPage(() => import('@/features/admin/AdminLayout'), (m) => m.AdminLayout),
+        children: [
+          { index: true, lazy: lazyPage(() => import('@/features/admin/dashboard/AdminHomePage'), (m) => m.AdminHomePage) },
+          { path: 'products', lazy: lazyPage(() => import('@/features/admin/products/ProductListPage'), (m) => m.ProductListPage) },
+          { path: 'products/new', lazy: lazyPage(() => import('@/features/admin/products/ProductCreatePage'), (m) => m.ProductCreatePage) },
+          { path: 'products/:productId', lazy: lazyPage(() => import('@/features/admin/products/ProductEditPage'), (m) => m.ProductEditPage) },
+          { path: 'categories', lazy: lazyPage(() => import('@/features/admin/products/CategoriesPage'), (m) => m.CategoriesPage) },
+          { path: 'collections', lazy: lazyPage(() => import('@/features/admin/products/CollectionsPage'), (m) => m.CollectionsPage) },
+          { path: 'users', lazy: lazyPage(() => import('@/features/admin/users/UsersPage'), (m) => m.UsersPage) },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ])
